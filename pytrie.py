@@ -398,6 +398,9 @@ class Trie(MutableMapping):
         clone._root = copy(self._root)  # pylint: disable=protected-access
         return clone
 
+    def __copy__(self):
+        return self.copy()
+
     def __repr__(self):
         return '%s({%s})' % (
             self.__class__.__name__,

@@ -1,3 +1,4 @@
+import copy
 import unittest
 from pytrie import SortedStringTrie
 
@@ -7,6 +8,14 @@ class TestTrie(unittest.TestCase):
     def setUp(self):
         self.words = 'an ant all allot alloy aloe are ate be'.split()
         self.trie = SortedStringTrie(zip(self.words, range(len(self.words))))
+
+    def test_copy_module_does_not_share_nodes(self):
+        clone = copy.copy(self.trie)
+        self.assertEqual(clone, self.trie)
+        clone['zebra'] = 99
+        del clone['ant']
+        self.assertNotIn('zebra', self.trie)
+        self.assertIn('ant', self.trie)
 
     def test_longest_prefix(self):
         self.assertEqual(self.trie.longest_prefix('antonym'), 'ant')
