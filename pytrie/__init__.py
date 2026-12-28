@@ -41,11 +41,10 @@ KeyError
 [('an', 0), ('ant', 1)]
 """
 
-__all__ = ['Trie', 'StringTrie', 'SortedTrie', 'SortedStringTrie', 'Node']
+__all__ = ["Node", "SortedStringTrie", "SortedTrie", "StringTrie", "Trie"]
 
-import sys
-from copy import copy
 from collections.abc import MutableMapping
+from copy import copy
 
 import sortedcontainers
 
@@ -66,7 +65,7 @@ class Node:
     :ivar children: A ``{key-part : child-node}`` mapping.
     """
 
-    __slots__ = ('value', 'children')
+    __slots__ = ("children", "value")
 
     #: A callable for creating a new :attr:`children` mapping.
     ChildrenFactory = dict
@@ -80,9 +79,8 @@ class Node:
         return int(self.value is not NULL) + sum(map(len, self.children.values()))
 
     def __repr__(self):
-        return '(%s, {%s})' % (
-            self.value is NULL and 'NULL' or repr(self.value),
-            ', '.join('%r: %r' % t for t in self.children.items()))
+        value = "NULL" if self.value is NULL else repr(self.value)
+        return f"({value}, {dict(self.children)!r})"
 
     def __copy__(self):
         clone = self.__class__(self.value)
@@ -132,7 +130,7 @@ class Trie(MutableMapping):
             trie[key] = value
         return trie
 
-    #----- trie-specific methods -----------------------------------------------
+    # ----- trie-specific methods -----------------------------------------------
 
     def longest_prefix(self, key, default=NULL):
         """Return the longest key in this trie that is a prefix of ``key``.
@@ -195,7 +193,7 @@ class Trie(MutableMapping):
                 longest_prefix_value = value
                 max_non_null_index = i
         if longest_prefix_value is not NULL:
-            del prefix[max_non_null_index+1:]
+            del prefix[max_non_null_index + 1 :]
             return self.KeyFactory(prefix), longest_prefix_value
         elif default is not NULL:
             return default
@@ -253,9 +251,7 @@ class Trie(MutableMapping):
             if node.value is not NULL:
                 yield (key_factory(prefix), node.value)
 
-    #----- extended mapping API methods ----------------------------------------
-
-     # pylint: disable=arguments-differ
+    # ----- extended mapping API methods ----------------------------------------
 
     def keys(self, prefix=None):
         """Return a list of this trie's keys.
@@ -293,12 +289,13 @@ class Trie(MutableMapping):
         :param prefix: If not None, yield only the values associated with keys
             prefixed by ``prefix``.
         """
+
         def generator(node, null=NULL):
             if node.value is not null:
                 yield node.value
             for child in node.children.values():
-                for subresult in generator(child):
-                    yield subresult
+                yield from generator(child)
+
         if prefix is None:
             root = self._root
         else:
@@ -316,15 +313,14 @@ class Trie(MutableMapping):
         parts = []
         append = parts.append
 
-        # pylint: disable=dangerous-default-value
-        def generator(node, key_factory=self.KeyFactory, parts=parts,
-                      append=append, null=NULL):
+        def generator(
+            node, key_factory=self.KeyFactory, parts=parts, append=append, null=NULL
+        ):
             if node.value is not null:
                 yield (key_factory(parts), node.value)
             for part, child in node.children.items():
                 append(part)
-                for subresult in generator(child):
-                    yield subresult
+                yield from generator(child)
                 del parts[-1]
 
         root = self._root
@@ -338,9 +334,7 @@ class Trie(MutableMapping):
 
         return generator(root)
 
-     # pylint: enable=arguments-differ
-
-    #----- original mapping API methods ----------------------------------------
+    # ----- original mapping API methods ----------------------------------------
 
     def __len__(self):
         return len(self._root)
@@ -394,17 +388,15 @@ class Trie(MutableMapping):
         self._root.children.clear()
 
     def copy(self):
-        clone = copy(super(Trie, self))
-        clone._root = copy(self._root)  # pylint: disable=protected-access
+        clone = copy(super())
+        clone._root = copy(self._root)
         return clone
 
     def __copy__(self):
         return self.copy()
 
     def __repr__(self):
-        return '%s({%s})' % (
-            self.__class__.__name__,
-            ', '.join('%r: %r' % t for t in self.iteritems()))
+        return f"{self.__class__.__name__}({dict(self.iteritems())!r})"
 
     def _find(self, key):
         node = self._root
@@ -417,7 +409,8 @@ class Trie(MutableMapping):
 
 class StringTrie(Trie):
     """A more appropriate for string keys :class:`Trie`."""
-    KeyFactory = ''.join
+
+    KeyFactory = "".join
 
 
 class _SortedNode(Node):
@@ -428,16 +421,17 @@ class SortedTrie(Trie):
     """
     A :class:`Trie` that returns its keys (and associated values/items) sorted.
     """
+
     NodeFactory = _SortedNode
 
 
-# pylint: disable=too-many-ancestors
 class SortedStringTrie(SortedTrie, StringTrie):
     """
     A :class:`Trie` that is both a :class:`StringTrie` and a :class:`SortedTrie`
     """
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     import doctest
+
     doctest.testmod()
