@@ -120,47 +120,47 @@ class TestMappingTrie(BasicTestMappingTrie, mapping_tests.TestMappingProtocol):
         self.assertEqual(d.fromkeys(g()), {"1": None})
         self.assertRaises(TypeError, d.fromkeys, 3)
 
-        class dictlike(self.type2test):
+        class DictLike(self.type2test):
             pass
 
-        self.assertEqual(dictlike.fromkeys("a"), {"a": None})
-        self.assertEqual(dictlike().fromkeys("a"), {"a": None})
-        self.assertTrue(dictlike.fromkeys("a").__class__ is dictlike)
-        self.assertTrue(dictlike().fromkeys("a").__class__ is dictlike)
-        self.assertTrue(type(dictlike.fromkeys("a")) is dictlike)
+        self.assertEqual(DictLike.fromkeys("a"), {"a": None})
+        self.assertEqual(DictLike().fromkeys("a"), {"a": None})
+        self.assertTrue(DictLike.fromkeys("a").__class__ is DictLike)
+        self.assertTrue(DictLike().fromkeys("a").__class__ is DictLike)
+        self.assertTrue(type(DictLike.fromkeys("a")) is DictLike)
 
-        class mydict(self.type2test):
+        class MyDict(self.type2test):
             def __new__(cls):
                 return UserDict()
 
-        ud = mydict.fromkeys("ab")
+        ud = MyDict.fromkeys("ab")
         self.assertEqual(ud, {"a": None, "b": None})
         self.assertTrue(isinstance(ud, UserDict))
         self.assertRaises(TypeError, dict.fromkeys)
 
-        class Exc(Exception):
+        class Error(Exception):
             pass
 
-        class baddict1(self.type2test):
+        class BadDict1(self.type2test):
             def __init__(self):
-                raise Exc()
+                raise Error
 
-        self.assertRaises(Exc, baddict1.fromkeys, [1])
+        self.assertRaises(Error, BadDict1.fromkeys, [1])
 
         class BadSeq:
             def __iter__(self):
                 return self
 
             def __next__(self):
-                raise Exc()
+                raise Error
 
-        self.assertRaises(Exc, self.type2test.fromkeys, BadSeq())
+        self.assertRaises(Error, self.type2test.fromkeys, BadSeq())
 
-        class baddict2(self.type2test):
+        class BadDict2(self.type2test):
             def __setitem__(self, key, value):
-                raise Exc()
+                raise Error
 
-        self.assertRaises(Exc, baddict2.fromkeys, [1])
+        self.assertRaises(Error, BadDict2.fromkeys, [1])
 
     def test_copy(self):
         d = self._full_mapping({"1": 1, "2": 2, "3": 3, "": []})
@@ -196,5 +196,5 @@ class TestMappingTrie(BasicTestMappingTrie, mapping_tests.TestMappingProtocol):
 
 
 class TestMappingTrieSubclass(TestMappingTrie):
-    class type2test(StringTrie):
+    class type2test(StringTrie):  # noqa: N801
         pass

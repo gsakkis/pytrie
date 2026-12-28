@@ -1,4 +1,5 @@
 import copy
+import pickle
 import unittest
 
 from pytrie import SortedStringTrie
@@ -7,7 +8,9 @@ from pytrie import SortedStringTrie
 class TestTrie(unittest.TestCase):
     def setUp(self):
         self.words = ["an", "ant", "all", "allot", "alloy", "aloe", "are", "ate", "be"]
-        self.trie = SortedStringTrie(zip(self.words, range(len(self.words))))
+        self.trie = SortedStringTrie(
+            zip(self.words, range(len(self.words)), strict=True)
+        )
 
     def test_copy_module_does_not_share_nodes(self):
         clone = copy.copy(self.trie)
@@ -81,9 +84,8 @@ class TestTrie(unittest.TestCase):
     def test_consistency_wprefix(self):
         trie = self.trie
         for prefix in "al", "are", "ann":
-            self.assertEqual(
-                trie.items(prefix), list(zip(trie.keys(prefix), trie.values(prefix)))
-            )
+            items = list(zip(trie.keys(prefix), trie.values(prefix), strict=True))
+            self.assertEqual(trie.items(prefix), items)
 
     def test_empty_string(self):
         self.trie[""] = "!"
@@ -118,15 +120,13 @@ class TestTrie(unittest.TestCase):
         self.assertEqual(self.trie.longest_prefix_item("foo"), ("", "!"))
 
     def test_pickle(self):
-        from pickle import HIGHEST_PROTOCOL, dumps, loads
-
-        for proto in range(HIGHEST_PROTOCOL):
-            unpickled = loads(dumps(self.trie, proto))
+        for proto in range(pickle.HIGHEST_PROTOCOL):
+            unpickled = pickle.loads(pickle.dumps(self.trie, proto))  # noqa: S301
             self.assertEqual(self.trie, unpickled)
             self.assertTrue(type(self.trie) is type(unpickled))
             self.assertTrue(self.trie is not unpickled)
 
     def test_repr(self):
-        evaled = eval(repr(self.trie))
+        evaled = eval(repr(self.trie))  # noqa: S307
         self.assertEqual(evaled, self.trie)
         self.assertEqual(evaled.__class__, self.trie.__class__)
