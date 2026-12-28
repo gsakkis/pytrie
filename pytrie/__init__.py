@@ -49,7 +49,7 @@ __all__ = ["Node", "SortedStringTrie", "SortedTrie", "StringTrie", "Trie"]
 from collections.abc import Callable, Hashable, Iterable, Iterator, MutableMapping
 from copy import copy
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast, overload
+from typing import TYPE_CHECKING, Any, Generic, TypeVar, overload
 
 import sortedcontainers
 
@@ -437,7 +437,9 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
         self._root.children.clear()
 
     def copy(self) -> Self:
-        clone = cast("Self", copy(super()))
+        cls = self.__class__
+        clone = cls.__new__(cls)
+        clone.__dict__.update(self.__dict__)
         clone._root = copy(self._root)  # noqa: SLF001
         return clone
 
