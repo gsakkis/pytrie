@@ -41,21 +41,42 @@ KeyError
 [('an', 0), ('ant', 1)]
 """
 
+from __future__ import annotations
+
 __all__ = ["Node", "SortedStringTrie", "SortedTrie", "StringTrie", "Trie"]
 
-from collections.abc import Callable, MutableMapping
+from collections.abc import Callable, Hashable, Iterable, Iterator, MutableMapping
 from copy import copy
-from typing import Any, cast
+from enum import Enum
+from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast, overload
 
 import sortedcontainers
 
+if TYPE_CHECKING:
+    from _typeshed import SupportsKeysAndGetItem
+    from typing_extensions import Self, override
+else:
+    # No-op at runtime, so typing_extensions is not a runtime dependency.
+    def override(method: object) -> object:
+        return method
 
-# Singleton sentinel - works with pickling
-class NULL:
-    pass
+
+class NullType(Enum):
+    NULL = "NULL"
+
+    def __repr__(self) -> str:
+        return "NULL"
 
 
-class Node:
+# Singleton sentinel - works with pickling, including pickles made when NULL was a
+# class: they reference it by name.
+NULL = NullType.NULL
+
+P = TypeVar("P", bound=Hashable)  # key part
+V = TypeVar("V")  # value
+
+
+class Node(Generic[P, V]):
     """Trie node class.
 
     Subclasses may extend it to replace :attr:`ChildrenFactory` with a different
@@ -68,36 +89,43 @@ class Node:
 
     __slots__ = ("children", "value")
 
-    #: A callable for creating a new :attr:`children` mapping.
-    ChildrenFactory = dict
+    value: V | NullType
+    children: dict[P, Node[P, V]]
 
-    def __init__(self, value=NULL):
+    #: A callable for creating a new :attr:`children` mapping.
+    ChildrenFactory: Callable[[], dict[P, Node[P, V]]] = dict
+
+    def __init__(self, value: V | NullType = NULL) -> None:
         self.value = value
         self.children = self.ChildrenFactory()
 
-    def __len__(self):
+    def __len__(self) -> int:
         """Return the number of keys in the subtree rooted at this node."""
         return int(self.value is not NULL) + sum(map(len, self.children.values()))
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         value = "NULL" if self.value is NULL else repr(self.value)
         return f"({value}, {dict(self.children)!r})"
 
-    def __copy__(self):
+    def __copy__(self) -> Self:
         clone = self.__class__(self.value)
         clone_children = clone.children
         for key, child in self.children.items():
             clone_children[key] = child.__copy__()
         return clone
 
-    def __getstate__(self):
+    def __getstate__(self) -> tuple[V | NullType, dict[P, Node[P, V]]]:
         return self.value, self.children
 
-    def __setstate__(self, state):
+    def __setstate__(self, state: tuple[V | NullType, dict[P, Node[P, V]]]) -> None:
         self.value, self.children = state
 
 
-class Trie(MutableMapping):
+K = TypeVar("K", bound=Iterable[Any])  # key
+T = TypeVar("T")  # default
+
+
+class Trie(MutableMapping[K, V], Generic[P, K, V]):
     """Base trie class.
 
     As with regular dicts, keys are not necessarily returned sorted. Use
@@ -105,21 +133,26 @@ class Trie(MutableMapping):
     """
 
     #: Callable for forming a key from its parts.
-    KeyFactory: Callable[[list[Any]], Any] = tuple
+    KeyFactory: Callable[[list[P]], K] = tuple  # pyrefly: ignore[bad-assignment]
 
     #: Callable for creating new trie nodes.
     NodeFactory = Node
 
-    def __init__(self, *args, **kwargs):
+    def __init__(
+        self,
+        other: SupportsKeysAndGetItem[K, V] | Iterable[tuple[K, V]] = (),
+        /,
+        **kwargs: V,
+    ) -> None:
         """Create a new trie.
 
         Parameters are the same with ``dict()``.
         """
         self._root = self.NodeFactory()
-        self.update(*args, **kwargs)
+        self.update(other, **kwargs)
 
     @classmethod
-    def fromkeys(cls, iterable, value=None):
+    def fromkeys(cls, iterable: Iterable[K], value: V = None) -> Self:
         """
         Create a new trie with keys from ``iterable`` and values set to
         ``value``.
@@ -133,7 +166,11 @@ class Trie(MutableMapping):
 
     # ----- trie-specific methods -----------------------------------------------
 
-    def longest_prefix(self, key, default=NULL):
+    @overload
+    def longest_prefix(self, key: Iterable[P]) -> K: ...
+    @overload
+    def longest_prefix(self, key: Iterable[P], default: T) -> K | T: ...
+    def longest_prefix(self, key: Iterable[P], default: T | NullType = NULL) -> K | T:
         """Return the longest key in this trie that is a prefix of ``key``.
 
         If the trie doesn't contain any prefix of ``key``:
@@ -147,7 +184,13 @@ class Trie(MutableMapping):
                 return default
             raise
 
-    def longest_prefix_value(self, key, default=NULL):
+    @overload
+    def longest_prefix_value(self, key: Iterable[P]) -> V: ...
+    @overload
+    def longest_prefix_value(self, key: Iterable[P], default: T) -> V | T: ...
+    def longest_prefix_value(
+        self, key: Iterable[P], default: T | NullType = NULL
+    ) -> V | T:
         """Return the value associated with the longest key in this trie that is
         a prefix of ``key``.
 
@@ -164,14 +207,21 @@ class Trie(MutableMapping):
             value = node.value
             if value is not NULL:
                 longest_prefix_value = value
-        if longest_prefix_value is not NULL:
+        # NullType.NULL, not NULL: pyrefly 1.5.3 widens NULL after a loop with break.
+        if longest_prefix_value is not NullType.NULL:
             return longest_prefix_value
-        elif default is not NULL:
+        elif default is not NullType.NULL:
             return default
         else:
             raise KeyError
 
-    def longest_prefix_item(self, key, default: Any = NULL):
+    @overload
+    def longest_prefix_item(self, key: Iterable[P]) -> tuple[K, V]: ...
+    @overload
+    def longest_prefix_item(self, key: Iterable[P], default: T) -> tuple[K, V] | T: ...
+    def longest_prefix_item(
+        self, key: Iterable[P], default: T | NullType = NULL
+    ) -> tuple[K, V] | T:
         """Return the item (``(key,value)`` tuple) associated with the longest
         key in this trie that is a prefix of ``key``.
 
@@ -180,7 +230,6 @@ class Trie(MutableMapping):
           - otherwise raise ``KeyError``
         """
         prefix = []
-        append = prefix.append
         node = self._root
         longest_prefix_value = node.value
         max_non_null_index = -1
@@ -188,39 +237,39 @@ class Trie(MutableMapping):
             node = node.children.get(part)
             if node is None:
                 break
-            append(part)
+            prefix.append(part)
             value = node.value
             if value is not NULL:
                 longest_prefix_value = value
                 max_non_null_index = i
-        if longest_prefix_value is not NULL:
+        # NullType.NULL, not NULL: pyrefly 1.5.3 widens NULL after a loop with break.
+        if longest_prefix_value is not NullType.NULL:
             del prefix[max_non_null_index + 1 :]
             return self.KeyFactory(prefix), longest_prefix_value
-        elif default is not NULL:
+        elif default is not NullType.NULL:
             return default
         else:
             raise KeyError
 
-    def iter_prefixes(self, key):
+    def iter_prefixes(self, key: Iterable[P]) -> Iterator[K]:
         """
         Return an iterator over the keys of this trie that are prefixes of
         ``key``.
         """
         key_factory = self.KeyFactory
-        prefix = []
-        append = prefix.append
         node = self._root
         if node.value is not NULL:
-            yield key_factory(prefix)
+            yield key_factory([])
+        prefix = []
         for part in key:
             node = node.children.get(part)
             if node is None:
                 break
-            append(part)
+            prefix.append(part)
             if node.value is not NULL:
                 yield key_factory(prefix)
 
-    def iter_prefix_values(self, key):
+    def iter_prefix_values(self, key: Iterable[P]) -> Iterator[V]:
         """Return an iterator over the values of this trie that are associated
         with keys that are prefixes of ``key``.
         """
@@ -234,34 +283,35 @@ class Trie(MutableMapping):
             if node.value is not NULL:
                 yield node.value
 
-    def iter_prefix_items(self, key):
+    def iter_prefix_items(self, key: Iterable[P]) -> Iterator[tuple[K, V]]:
         """Return an iterator over the items (``(key,value)`` tuples) of this
         trie that are associated with keys that are prefixes of ``key``.
         """
         key_factory = self.KeyFactory
-        prefix = []
-        append = prefix.append
         node = self._root
         if node.value is not NULL:
-            yield (key_factory(prefix), node.value)
+            yield (key_factory([]), node.value)
+        prefix = []
         for part in key:
             node = node.children.get(part)
             if node is None:
                 break
-            append(part)
+            prefix.append(part)
             if node.value is not NULL:
                 yield (key_factory(prefix), node.value)
 
     # ----- extended mapping API methods ----------------------------------------
 
-    def keys(self, prefix=None):  # pyrefly: ignore[bad-override]
+    @override
+    def keys(self, prefix: Iterable[P] | None = None) -> list[K]:  # pyrefly: ignore[bad-override]
         """Return a list of this trie's keys.
 
         :param prefix: If not None, return only the keys prefixed by ``prefix``.
         """
         return list(self.iterkeys(prefix))
 
-    def values(self, prefix=None):  # pyrefly: ignore[bad-override]
+    @override
+    def values(self, prefix: Iterable[P] | None = None) -> list[V]:  # pyrefly: ignore[bad-override]
         """Return a list of this trie's values.
 
         :param prefix: If not None, return only the values associated with keys
@@ -269,7 +319,8 @@ class Trie(MutableMapping):
         """
         return list(self.itervalues(prefix))
 
-    def items(self, prefix=None):  # pyrefly: ignore[bad-override]
+    @override
+    def items(self, prefix: Iterable[P] | None = None) -> list[tuple[K, V]]:  # pyrefly: ignore[bad-override]
         """Return a list of this trie's items (``(key,value)`` tuples).
 
         :param prefix: If not None, return only the items associated with keys
@@ -277,22 +328,22 @@ class Trie(MutableMapping):
         """
         return list(self.iteritems(prefix))
 
-    def iterkeys(self, prefix=None):
+    def iterkeys(self, prefix: Iterable[P] | None = None) -> Iterator[K]:
         """Return an iterator over this trie's keys.
 
         :param prefix: If not None, yield only the keys prefixed by ``prefix``.
         """
         return (key for key, value in self.iteritems(prefix))
 
-    def itervalues(self, prefix=None):
+    def itervalues(self, prefix: Iterable[P] | None = None) -> Iterator[V]:
         """Return an iterator over this trie's values.
 
         :param prefix: If not None, yield only the values associated with keys
             prefixed by ``prefix``.
         """
 
-        def generator(node, null=NULL):
-            if node.value is not null:
+        def generator(node: Node[P, V]) -> Iterator[V]:
+            if node.value is not NULL:
                 yield node.value
             for child in node.children.values():
                 yield from generator(child)
@@ -305,29 +356,27 @@ class Trie(MutableMapping):
                 root = self.NodeFactory()
         return generator(root)
 
-    def iteritems(self, prefix=None):
+    def iteritems(self, prefix: Iterable[P] | None = None) -> Iterator[tuple[K, V]]:
         """Return an iterator over this trie's items (``(key,value)`` tuples).
 
         :param prefix: If not None, yield only the items associated with keys
             prefixed by ``prefix``.
         """
-        parts = []
-        append = parts.append
+        parts: list[P] = []
+        key_factory = self.KeyFactory
 
-        def generator(
-            node, key_factory=self.KeyFactory, parts=parts, append=append, null=NULL
-        ):
-            if node.value is not null:
+        def generator(node: Node[P, V]) -> Iterator[tuple[K, V]]:
+            if node.value is not NULL:
                 yield (key_factory(parts), node.value)
             for part, child in node.children.items():
-                append(part)
+                parts.append(part)
                 yield from generator(child)
                 del parts[-1]
 
         root = self._root
         if prefix is not None:
             for part in prefix:
-                append(part)
+                parts.append(part)
                 root = root.children.get(part)
                 if root is None:
                     root = self.NodeFactory()
@@ -337,26 +386,27 @@ class Trie(MutableMapping):
 
     # ----- original mapping API methods ----------------------------------------
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self._root)
 
-    def __bool__(self):
+    def __bool__(self) -> bool:
         return self._root.value is not NULL or bool(self._root.children)
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[K]:
         return self.iterkeys()
 
-    def __contains__(self, key):
+    @override
+    def __contains__(self, key: K) -> bool:  # pyrefly: ignore[bad-override]
         node = self._find(key)
         return node is not None and node.value is not NULL
 
-    def __getitem__(self, key):
+    def __getitem__(self, key: K) -> V:
         node = self._find(key)
         if node is None or node.value is NULL:
             raise KeyError
         return node.value
 
-    def __setitem__(self, key, value):
+    def __setitem__(self, key: K, value: V) -> None:
         node = self._root
         factory = self.NodeFactory
         for part in key:
@@ -367,39 +417,38 @@ class Trie(MutableMapping):
                 node = next_node
         node.value = value
 
-    def __delitem__(self, key):
+    def __delitem__(self, key: K) -> None:
         nodes_parts = []
-        append = nodes_parts.append
         node = self._root
         for part in key:
-            append((node, part))
+            nodes_parts.append((node, part))
             node = node.children.get(part)
             if node is None:
                 break
         if node is None or node.value is NULL:
             raise KeyError
         node.value = NULL
-        pop = nodes_parts.pop
         while node.value is NULL and not node.children and nodes_parts:
-            node, part = pop()
+            node, part = nodes_parts.pop()
             del node.children[part]
 
-    def clear(self):
+    @override
+    def clear(self) -> None:
         self._root.value = NULL
         self._root.children.clear()
 
-    def copy(self):
-        clone = cast("Trie", copy(super()))
+    def copy(self) -> Self:
+        clone = cast("Self", copy(super()))
         clone._root = copy(self._root)
         return clone
 
-    def __copy__(self):
+    def __copy__(self) -> Self:
         return self.copy()
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"{self.__class__.__name__}({dict(self.iteritems())!r})"
 
-    def _find(self, key):
+    def _find(self, key: Iterable[P]) -> Node[P, V] | None:
         node = self._root
         for part in key:
             node = node.children.get(part)
@@ -408,17 +457,17 @@ class Trie(MutableMapping):
         return node
 
 
-class StringTrie(Trie):
+class StringTrie(Trie[str, str, V]):
     """A more appropriate for string keys :class:`Trie`."""
 
     KeyFactory = "".join
 
 
-class _SortedNode(Node):
+class _SortedNode(Node[P, V]):
     ChildrenFactory = sortedcontainers.SortedDict
 
 
-class SortedTrie(Trie):
+class SortedTrie(Trie[P, K, V]):
     """
     A :class:`Trie` that returns its keys (and associated values/items) sorted.
     """
@@ -426,7 +475,7 @@ class SortedTrie(Trie):
     NodeFactory = _SortedNode
 
 
-class SortedStringTrie(SortedTrie, StringTrie):
+class SortedStringTrie(SortedTrie[str, str, V], StringTrie[V]):
     """
     A :class:`Trie` that is both a :class:`StringTrie` and a :class:`SortedTrie`
     """
