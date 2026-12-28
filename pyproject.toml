@@ -48,7 +48,8 @@ output-format = "min-text"
 strict-callable-subtyping = true
 treat-all-caps-as-final = true
 type-ignore-unknown-tag-behavior = "no-effect"
-project-excludes = ["tests/"]
+project-excludes = ["tests/", "docs/"]
+preset = "strict"
 
 [tool.pyrefly.errors]
 unused-type-ignore = "error"
