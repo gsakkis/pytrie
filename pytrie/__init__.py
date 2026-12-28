@@ -65,9 +65,6 @@ else:
 class NullType(Enum):
     NULL = "NULL"
 
-    def __repr__(self) -> str:
-        return "NULL"
-
 
 # Singleton sentinel - works with pickling, including pickles made when NULL was a
 # class: they reference it by name.
