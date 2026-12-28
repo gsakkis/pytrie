@@ -1,6 +1,6 @@
 # pytrie
 
-`pytrie` is a a pure Python 3 implementation of the trie data structure.
+`pytrie` is a pure Python 3 implementation of the trie data structure.
 
 A _trie_ is an ordered tree data structure that is used to store a mapping
 where the keys are sequences, usually strings over an alphabet. In addition to
@@ -13,28 +13,4 @@ To install run:
 
 Documentation is available at [Read the Docs](https://pytrie.readthedocs.io/).
 
-## Changelog
-
-### 0.4.0
-
-* Drop Python 2 support
-
-### 0.3.1
-
-* Fixed iteritems/itervalues for SortedDicts in Python 2.7.
-
-### 0.3
-
-* Fixed bug for tries with zero-length keys.
-* Added `__bool__` (`__nonzero__`) and `__cmp__` methods to `Trie`.
-* Added `sortedcontainers` dependency.
-* Linting.
-* Converted from Mercurial to Git.
-
-### 0.2
-
-* Initial Python 3 support (thanks Dmitrijs Milajevs)
-
-### 0.1
-
-* Initial release
+See [CHANGELOG.md](CHANGELOG.md) for the release history.

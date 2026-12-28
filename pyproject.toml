@@ -33,11 +33,11 @@ build-backend = "uv_build"
 [tool.uv.build-backend]
 module-name = "pytrie"
 module-root = ""
-source-include = ["tests/**", "docs/**"]
-source-exclude = ["docs/_build"]
+source-include = ["tests/**"]
 
 [dependency-groups]
 dev = ["pre-commit>=4.6.2"]
+docs = ["sphinx>=8.1.3"]
 
 [tool.ruff]
 fix = true
@@ -64,7 +64,7 @@ output-format = "min-text"
 strict-callable-subtyping = true
 treat-all-caps-as-final = true
 type-ignore-unknown-tag-behavior = "no-effect"
-project-excludes = ["tests/", "docs/"]
+project-excludes = ["tests/"]
 preset = "strict"
 
 [tool.pyrefly.errors]
