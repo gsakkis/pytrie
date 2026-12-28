@@ -17,8 +17,9 @@ Usage
 -----
 >>> from pytrie import SortedStringTrie as Trie
 >>> t = Trie(an=0, ant=1, all=2, allot=3, alloy=4, aloe=5, are=6, be=7)
->>> t
-SortedStringTrie({'all': 2, 'allot': 3, 'alloy': 4, 'aloe': 5, 'an': 0, 'ant': 1, 'are': 6, 'be': 7})
+>>> t  # doctest: +NORMALIZE_WHITESPACE
+SortedStringTrie({'all': 2, 'allot': 3, 'alloy': 4, 'aloe': 5,
+                  'an': 0, 'ant': 1, 'are': 6, 'be': 7})
 >>> t.keys(prefix='al')
 ['all', 'allot', 'alloy', 'aloe']
 >>> t.items(prefix='an')
@@ -210,10 +211,9 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
         # NullType.NULL, not NULL: pyrefly 1.5.3 widens NULL after a loop with break.
         if longest_prefix_value is not NullType.NULL:
             return longest_prefix_value
-        elif default is not NullType.NULL:
+        if default is not NullType.NULL:
             return default
-        else:
-            raise KeyError
+        raise KeyError
 
     @overload
     def longest_prefix_item(self, key: Iterable[P]) -> tuple[K, V]: ...
@@ -246,10 +246,9 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
         if longest_prefix_value is not NullType.NULL:
             del prefix[max_non_null_index + 1 :]
             return self.KeyFactory(prefix), longest_prefix_value
-        elif default is not NullType.NULL:
+        if default is not NullType.NULL:
             return default
-        else:
-            raise KeyError
+        raise KeyError
 
     def iter_prefixes(self, key: Iterable[P]) -> Iterator[K]:
         """
@@ -439,7 +438,7 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
 
     def copy(self) -> Self:
         clone = cast("Self", copy(super()))
-        clone._root = copy(self._root)
+        clone._root = copy(self._root)  # noqa: SLF001
         return clone
 
     def __copy__(self) -> Self:
