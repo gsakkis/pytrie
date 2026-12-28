@@ -3,7 +3,7 @@ import pickle
 
 import pytest
 
-from pytrie import SortedStringTrie, SortedTrie, StringTrie, Trie
+from pytrie import Node, SortedStringTrie, SortedTrie, StringTrie, Trie
 
 WORDS = ["an", "ant", "all", "allot", "alloy", "aloe", "are", "ate", "be"]
 
@@ -39,6 +39,19 @@ def test_copy_module_does_not_share_nodes(trie):
     del clone["ant"]
     assert "zebra" not in trie
     assert "ant" in trie
+
+
+@pytest.mark.parametrize(
+    "missing",
+    [
+        "xyz",  # no node for the key
+        "al",  # node exists but has no value
+    ],
+)
+def test_delitem_missing(trie, missing):
+    with pytest.raises(KeyError):
+        del trie[missing]
+    assert len(trie) == len(WORDS)
 
 
 def test_longest_prefix(trie, key):
@@ -149,3 +162,10 @@ def test_repr(trie, trie_cls):
     evaled = eval(repr(trie))  # noqa: S307
     assert evaled == trie
     assert type(evaled) is trie_cls
+
+
+def test_node_repr():
+    node = Node()
+    assert repr(node) == "(NULL, {})"
+    node.children["a"] = Node(1)
+    assert repr(node) == "(NULL, {'a': (1, {})})"
