@@ -1,7 +1,5 @@
 .idea/
-*.pyc
-PyTrie.egg-info/
-.eggs/
-*.egg
+__pycache__/
 build/
 dist/
+docs/_build/
