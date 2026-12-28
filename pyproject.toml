@@ -42,3 +42,13 @@ dev = ["pre-commit>=4.6.2"]
 [tool.ruff]
 fix = true
 output-format = "concise"
+
+[tool.pyrefly]
+output-format = "min-text"
+strict-callable-subtyping = true
+treat-all-caps-as-final = true
+type-ignore-unknown-tag-behavior = "no-effect"
+project-excludes = ["tests/"]
+
+[tool.pyrefly.errors]
+unused-type-ignore = "error"
