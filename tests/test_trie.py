@@ -1,132 +1,151 @@
 import copy
 import pickle
-import unittest
 
-from pytrie import SortedStringTrie
+import pytest
+
+from pytrie import SortedStringTrie, SortedTrie, StringTrie, Trie
+
+WORDS = ["an", "ant", "all", "allot", "alloy", "aloe", "are", "ate", "be"]
 
 
-class TestTrie(unittest.TestCase):
-    def setUp(self):
-        self.words = ["an", "ant", "all", "allot", "alloy", "aloe", "are", "ate", "be"]
-        self.trie = SortedStringTrie(
-            zip(self.words, range(len(self.words)), strict=True)
-        )
+@pytest.fixture(params=[Trie, StringTrie, SortedTrie, SortedStringTrie])
+def trie_cls(request):
+    return request.param
 
-    def test_copy_module_does_not_share_nodes(self):
-        clone = copy.copy(self.trie)
-        self.assertEqual(clone, self.trie)
-        clone["zebra"] = 99
-        del clone["ant"]
-        self.assertNotIn("zebra", self.trie)
-        self.assertIn("ant", self.trie)
 
-    def test_longest_prefix(self):
-        self.assertEqual(self.trie.longest_prefix("antonym"), "ant")
-        self.assertEqual(self.trie.longest_prefix("are"), "are")
-        self.assertEqual(self.trie.longest_prefix("alla"), "all")
-        self.assertEqual(self.trie.longest_prefix("allo"), "all")
-        self.assertRaises(KeyError, self.trie.longest_prefix_item, "alumni")
-        self.assertEqual(self.trie.longest_prefix("alumni", default=None), None)
-        self.assertEqual(self.trie.longest_prefix("linux", default=-1), -1)
+@pytest.fixture
+def trie(trie_cls):
+    return trie_cls(zip(WORDS, range(len(WORDS)), strict=True))
 
-    def test_longest_prefix_value(self):
-        self.assertEqual(self.trie.longest_prefix_value("antonym"), 1)
-        self.assertEqual(self.trie.longest_prefix_value("are"), 6)
-        self.assertEqual(self.trie.longest_prefix_value("alla"), 2)
-        self.assertEqual(self.trie.longest_prefix_value("allo"), 2)
-        self.assertRaises(KeyError, self.trie.longest_prefix_value, "alumni")
-        self.assertEqual(self.trie.longest_prefix_value("alumni", default=None), None)
-        self.assertEqual(self.trie.longest_prefix_value("linux", default=-1), -1)
 
-    def test_longest_prefix_item(self):
-        self.assertEqual(self.trie.longest_prefix_item("antonym"), ("ant", 1))
-        self.assertEqual(self.trie.longest_prefix_item("are"), ("are", 6))
-        self.assertEqual(self.trie.longest_prefix_item("alla"), ("all", 2))
-        self.assertEqual(self.trie.longest_prefix_item("allo"), ("all", 2))
-        self.assertRaises(KeyError, self.trie.longest_prefix_item, "alumni")
-        self.assertEqual(self.trie.longest_prefix_item("alumni", default=None), None)
-        self.assertEqual(self.trie.longest_prefix_item("linux", default=-1), -1)
+@pytest.fixture
+def key(trie_cls):
+    """Convert a string to the key type of ``trie_cls``: str or tuple of chars."""
+    return trie_cls.KeyFactory
 
-    def test_iter_prefixes(self):
-        self.assertEqual(list(self.trie.iter_prefixes("antonym")), ["an", "ant"])
-        self.assertEqual(list(self.trie.iter_prefixes("are")), ["are"])
-        self.assertEqual(list(self.trie.iter_prefixes("alumni")), [])
 
-    def test_iter_prefix_values(self):
-        self.assertEqual(list(self.trie.iter_prefix_values("antonym")), [0, 1])
-        self.assertEqual(list(self.trie.iter_prefix_values("are")), [6])
-        self.assertEqual(list(self.trie.iter_prefix_values("alumni")), [])
+@pytest.fixture
+def ordered(trie_cls):
+    """Normalize a list for comparison: unsorted tries iterate in insertion order."""
+    if issubclass(trie_cls, SortedTrie):
+        return list
+    return lambda items: sorted(items, key=repr)
 
-    def test_iter_prefix_items(self):
-        self.assertEqual(
-            list(self.trie.iter_prefix_items("antonym")), [("an", 0), ("ant", 1)]
-        )
-        self.assertEqual(list(self.trie.iter_prefix_items("are")), [("are", 6)])
-        self.assertEqual(list(self.trie.iter_prefix_items("alumni")), [])
 
-    def test_keys_wprefix(self):
-        self.assertEqual(self.trie.keys("al"), ["all", "allot", "alloy", "aloe"])
-        self.assertEqual(self.trie.keys("are"), ["are"])
-        self.assertEqual(self.trie.keys("ann"), [])
+def test_copy_module_does_not_share_nodes(trie):
+    clone = copy.copy(trie)
+    assert clone == trie
+    clone["zebra"] = 99
+    del clone["ant"]
+    assert "zebra" not in trie
+    assert "ant" in trie
 
-    def test_values_wprefix(self):
-        self.assertEqual(self.trie.values("al"), [2, 3, 4, 5])
-        self.assertEqual(self.trie.values("are"), [6])
-        self.assertEqual(self.trie.values("ann"), [])
 
-    def test_items_wprefix(self):
-        self.assertEqual(
-            self.trie.items("al"), [("all", 2), ("allot", 3), ("alloy", 4), ("aloe", 5)]
-        )
-        self.assertEqual(self.trie.items("are"), [("are", 6)])
-        self.assertEqual(self.trie.items("ann"), [])
+def test_longest_prefix(trie, key):
+    assert trie.longest_prefix("antonym") == key("ant")
+    assert trie.longest_prefix("are") == key("are")
+    assert trie.longest_prefix("alla") == key("all")
+    assert trie.longest_prefix("allo") == key("all")
+    with pytest.raises(KeyError):
+        trie.longest_prefix("alumni")
+    assert trie.longest_prefix("alumni", default=None) is None
+    assert trie.longest_prefix("linux", default=-1) == -1
 
-    def test_consistency_wprefix(self):
-        trie = self.trie
-        for prefix in "al", "are", "ann":
-            items = list(zip(trie.keys(prefix), trie.values(prefix), strict=True))
-            self.assertEqual(trie.items(prefix), items)
 
-    def test_empty_string(self):
-        self.trie[""] = "!"
+def test_longest_prefix_value(trie):
+    assert trie.longest_prefix_value("antonym") == 1
+    assert trie.longest_prefix_value("are") == 6
+    assert trie.longest_prefix_value("alla") == 2
+    assert trie.longest_prefix_value("allo") == 2
+    with pytest.raises(KeyError):
+        trie.longest_prefix_value("alumni")
+    assert trie.longest_prefix_value("alumni", default=None) is None
+    assert trie.longest_prefix_value("linux", default=-1) == -1
 
-        self.assertEqual(
-            self.trie.keys(""),
-            ["", "all", "allot", "alloy", "aloe", "an", "ant", "are", "ate", "be"],
-        )
-        self.assertEqual(self.trie.values(""), ["!", 2, 3, 4, 5, 0, 1, 6, 7, 8])
-        self.assertEqual(
-            self.trie.items(""),
-            [
-                ("", "!"),
-                ("all", 2),
-                ("allot", 3),
-                ("alloy", 4),
-                ("aloe", 5),
-                ("an", 0),
-                ("ant", 1),
-                ("are", 6),
-                ("ate", 7),
-                ("be", 8),
-            ],
-        )
 
-        self.assertEqual(list(self.trie.iter_prefixes("foo")), [""])
-        self.assertEqual(list(self.trie.iter_prefix_values("foo")), ["!"])
-        self.assertEqual(list(self.trie.iter_prefix_items("foo")), [("", "!")])
+def test_longest_prefix_item(trie, key):
+    assert trie.longest_prefix_item("antonym") == (key("ant"), 1)
+    assert trie.longest_prefix_item("are") == (key("are"), 6)
+    assert trie.longest_prefix_item("alla") == (key("all"), 2)
+    assert trie.longest_prefix_item("allo") == (key("all"), 2)
+    with pytest.raises(KeyError):
+        trie.longest_prefix_item("alumni")
+    assert trie.longest_prefix_item("alumni", default=None) is None
+    assert trie.longest_prefix_item("linux", default=-1) == -1
 
-        self.assertEqual(self.trie.longest_prefix("foo"), "")
-        self.assertEqual(self.trie.longest_prefix_value("foo"), "!")
-        self.assertEqual(self.trie.longest_prefix_item("foo"), ("", "!"))
 
-    def test_pickle(self):
-        for proto in range(pickle.HIGHEST_PROTOCOL):
-            unpickled = pickle.loads(pickle.dumps(self.trie, proto))  # noqa: S301
-            self.assertEqual(self.trie, unpickled)
-            self.assertTrue(type(self.trie) is type(unpickled))
-            self.assertTrue(self.trie is not unpickled)
+def test_iter_prefixes(trie, key):
+    assert list(trie.iter_prefixes("antonym")) == [key("an"), key("ant")]
+    assert list(trie.iter_prefixes("are")) == [key("are")]
+    assert list(trie.iter_prefixes("alumni")) == []
 
-    def test_repr(self):
-        evaled = eval(repr(self.trie))  # noqa: S307
-        self.assertEqual(evaled, self.trie)
-        self.assertEqual(evaled.__class__, self.trie.__class__)
+
+def test_iter_prefix_values(trie):
+    assert list(trie.iter_prefix_values("antonym")) == [0, 1]
+    assert list(trie.iter_prefix_values("are")) == [6]
+    assert list(trie.iter_prefix_values("alumni")) == []
+
+
+def test_iter_prefix_items(trie, key):
+    assert list(trie.iter_prefix_items("antonym")) == [(key("an"), 0), (key("ant"), 1)]
+    assert list(trie.iter_prefix_items("are")) == [(key("are"), 6)]
+    assert list(trie.iter_prefix_items("alumni")) == []
+
+
+def test_keys_wprefix(trie, key, ordered):
+    expected = [key(k) for k in ["all", "allot", "alloy", "aloe"]]
+    assert ordered(trie.keys("al")) == ordered(expected)
+    assert trie.keys("are") == [key("are")]
+    assert trie.keys("ann") == []
+
+
+def test_values_wprefix(trie, ordered):
+    assert ordered(trie.values("al")) == ordered([2, 3, 4, 5])
+    assert trie.values("are") == [6]
+    assert trie.values("ann") == []
+
+
+def test_items_wprefix(trie, key, ordered):
+    expected = [(key("all"), 2), (key("allot"), 3), (key("alloy"), 4), (key("aloe"), 5)]
+    assert ordered(trie.items("al")) == ordered(expected)
+    assert trie.items("are") == [(key("are"), 6)]
+    assert trie.items("ann") == []
+
+
+@pytest.mark.parametrize("prefix", ["al", "are", "ann"])
+def test_consistency_wprefix(trie, prefix):
+    items = list(zip(trie.keys(prefix), trie.values(prefix), strict=True))
+    assert trie.items(prefix) == items
+
+
+def test_empty_string(trie, key, ordered):
+    trie[""] = "!"
+    words = ["", "all", "allot", "alloy", "aloe", "an", "ant", "are", "ate", "be"]
+    values = ["!", 2, 3, 4, 5, 0, 1, 6, 7, 8]
+
+    assert ordered(trie.keys("")) == ordered([key(w) for w in words])
+    assert ordered(trie.values("")) == ordered(values)
+    expected = [(key(w), v) for w, v in zip(words, values, strict=True)]
+    assert ordered(trie.items("")) == ordered(expected)
+
+    assert list(trie.iter_prefixes("foo")) == [key("")]
+    assert list(trie.iter_prefix_values("foo")) == ["!"]
+    assert list(trie.iter_prefix_items("foo")) == [(key(""), "!")]
+
+    assert trie.longest_prefix("foo") == key("")
+    assert trie.longest_prefix_value("foo") == "!"
+    assert trie.longest_prefix_item("foo") == (key(""), "!")
+
+
+@pytest.mark.parametrize("proto", range(pickle.HIGHEST_PROTOCOL + 1))
+def test_pickle(trie, proto):
+    unpickled = pickle.loads(pickle.dumps(trie, proto))  # noqa: S301
+    assert unpickled == trie
+    assert type(unpickled) is type(trie)
+    assert unpickled is not trie
+
+
+def test_repr(trie, trie_cls):
+    evaled = eval(repr(trie))  # noqa: S307
+    assert evaled == trie
+    assert type(evaled) is trie_cls
