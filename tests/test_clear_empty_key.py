@@ -1,25 +1,23 @@
-import unittest
+import pytest
 
 from pytrie import SortedStringTrie, SortedTrie, StringTrie, Trie
 
 
-class TestClearEmptyKey(unittest.TestCase):
-    def test_clear_removes_empty_key(self):
-        for factory in (Trie, StringTrie, SortedTrie, SortedStringTrie):
-            for value in (None, 0, "root value"):
-                with self.subTest(factory=factory, value=value):
-                    empty = "" if issubclass(factory, StringTrie) else ()
-                    child = "ab" if issubclass(factory, StringTrie) else (1, 2)
-                    trie = factory({empty: value, child: "child"})
-                    trie.clear()
-                    trie.clear()
-                    self.assertEqual(len(trie), 0)
-                    self.assertFalse(trie)
-                    self.assertEqual(list(trie.items()), [])
-                    self.assertNotIn(empty, trie)
-                    self.assertNotIn(child, trie)
-                    with self.assertRaises(KeyError):
-                        trie[empty]
-                    self.assertEqual(trie.longest_prefix(child, "missing"), "missing")
-                    trie[child] = "replacement"
-                    self.assertEqual(list(trie.items()), [(child, "replacement")])
+@pytest.mark.parametrize("trie_cls", [Trie, StringTrie, SortedTrie, SortedStringTrie])
+@pytest.mark.parametrize("value", [None, 0, "root value"])
+def test_clear_removes_empty_key(trie_cls, value):
+    empty = "" if issubclass(trie_cls, StringTrie) else ()
+    child = "ab" if issubclass(trie_cls, StringTrie) else (1, 2)
+    trie = trie_cls({empty: value, child: "child"})
+    trie.clear()
+    trie.clear()
+    assert len(trie) == 0
+    assert not trie
+    assert list(trie.items()) == []
+    assert empty not in trie
+    assert child not in trie
+    with pytest.raises(KeyError):
+        trie[empty]
+    assert trie.longest_prefix(child, "missing") == "missing"
+    trie[child] = "replacement"
+    assert list(trie.items()) == [(child, "replacement")]

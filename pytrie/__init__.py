@@ -480,9 +480,3 @@ class SortedStringTrie(SortedTrie[str, str, V], StringTrie[V]):
     """
     A :class:`Trie` that is both a :class:`StringTrie` and a :class:`SortedTrie`
     """
-
-
-if __name__ == "__main__":
-    import doctest
-
-    doctest.testmod()
