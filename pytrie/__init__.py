@@ -43,8 +43,9 @@ KeyError
 
 __all__ = ["Node", "SortedStringTrie", "SortedTrie", "StringTrie", "Trie"]
 
-from collections.abc import MutableMapping
+from collections.abc import Callable, MutableMapping
 from copy import copy
+from typing import Any, cast
 
 import sortedcontainers
 
@@ -104,7 +105,7 @@ class Trie(MutableMapping):
     """
 
     #: Callable for forming a key from its parts.
-    KeyFactory = tuple
+    KeyFactory: Callable[[list[Any]], Any] = tuple
 
     #: Callable for creating new trie nodes.
     NodeFactory = Node
@@ -170,7 +171,7 @@ class Trie(MutableMapping):
         else:
             raise KeyError
 
-    def longest_prefix_item(self, key, default=NULL):
+    def longest_prefix_item(self, key, default: Any = NULL):
         """Return the item (``(key,value)`` tuple) associated with the longest
         key in this trie that is a prefix of ``key``.
 
@@ -253,14 +254,14 @@ class Trie(MutableMapping):
 
     # ----- extended mapping API methods ----------------------------------------
 
-    def keys(self, prefix=None):
+    def keys(self, prefix=None):  # pyrefly: ignore[bad-override]
         """Return a list of this trie's keys.
 
         :param prefix: If not None, return only the keys prefixed by ``prefix``.
         """
         return list(self.iterkeys(prefix))
 
-    def values(self, prefix=None):
+    def values(self, prefix=None):  # pyrefly: ignore[bad-override]
         """Return a list of this trie's values.
 
         :param prefix: If not None, return only the values associated with keys
@@ -268,7 +269,7 @@ class Trie(MutableMapping):
         """
         return list(self.itervalues(prefix))
 
-    def items(self, prefix=None):
+    def items(self, prefix=None):  # pyrefly: ignore[bad-override]
         """Return a list of this trie's items (``(key,value)`` tuples).
 
         :param prefix: If not None, return only the items associated with keys
@@ -388,7 +389,7 @@ class Trie(MutableMapping):
         self._root.children.clear()
 
     def copy(self):
-        clone = copy(super())
+        clone = cast("Trie", copy(super()))
         clone._root = copy(self._root)
         return clone
 
