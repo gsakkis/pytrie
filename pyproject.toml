@@ -35,3 +35,10 @@ module-name = "pytrie"
 module-root = ""
 source-include = ["tests/**", "docs/**"]
 source-exclude = ["docs/_build"]
+
+[dependency-groups]
+dev = ["pre-commit>=4.6.2"]
+
+[tool.ruff]
+fix = true
+output-format = "concise"
