@@ -42,7 +42,7 @@ docs = ["sphinx>=8.1.3"]
 [tool.ruff]
 fix = true
 output-format = "concise"
-extend-exclude = ["docs/conf.py"]
+extend-exclude = ["docs/conf.py", "tests/mapping_tests.py"]
 
 [tool.ruff.lint]
 select = ["ALL"]

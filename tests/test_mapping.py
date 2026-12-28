@@ -6,13 +6,11 @@ Essentially replaced non-iterable hardcoded keys with string keys,
 plus a few more extra tests.
 """
 
-try:
-    from UserDict import UserDict
-except ImportError:  # Python 3
-    from collections import UserDict
-from test import mapping_tests
+from collections import UserDict
 
 from pytrie import StringTrie
+
+from . import mapping_tests
 
 
 class BasicTestMappingTrie(mapping_tests.BasicTestMappingProtocol):
