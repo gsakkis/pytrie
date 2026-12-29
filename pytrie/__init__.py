@@ -101,7 +101,8 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
     :class:`SortedTrie` or :class:`SortedStringTrie` if sorting is required.
     """
 
-    #: Callable for forming a key from its parts.
+    #: Callable for forming a key from its parts. Looked up on the class, so a
+    #: plain function works without ``staticmethod``.
     key_factory: Callable[[list[P]], K]
 
     def __init__(
@@ -217,7 +218,7 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         # NullType.NULL, not NULL: pyrefly 1.5.3 widens NULL after a loop with break.
         if longest_prefix_value is not NullType.NULL:
             del prefix[max_non_null_index + 1 :]
-            return self.key_factory(prefix), longest_prefix_value
+            return type(self).key_factory(prefix), longest_prefix_value
         if default is not NullType.NULL:
             return default
         raise KeyError(key)
@@ -227,7 +228,7 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         Return an iterator over the keys of this trie that are prefixes of
         ``key``.
         """
-        key_factory = self.key_factory
+        key_factory = type(self).key_factory
         node = self._root
         if node.value is not NULL:
             yield key_factory([])
@@ -258,7 +259,7 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         """Return an iterator over the items (``(key,value)`` tuples) of this
         trie that are associated with keys that are prefixes of ``key``.
         """
-        key_factory = self.key_factory
+        key_factory = type(self).key_factory
         node = self._root
         if node.value is not NULL:
             yield (key_factory([]), node.value)
@@ -344,7 +345,7 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
                 node = _Node()
                 break
 
-        key_factory = self.key_factory
+        key_factory = type(self).key_factory
         version = self._version
         stack = [(node, parts)]
         while stack:

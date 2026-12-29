@@ -1,9 +1,10 @@
 import copy
+import functools
 import pickle
 
 import pytest
 
-from pytrie import SortedStringTrie, SortedTrie, StringTrie, Trie
+from pytrie import BaseTrie, SortedStringTrie, SortedTrie, StringTrie, Trie
 
 WORDS = ["an", "ant", "all", "allot", "alloy", "aloe", "are", "ate", "be"]
 
@@ -84,6 +85,40 @@ def test_change_values_during_iteration(trie):
     for k in trie:
         trie[k] = 0
     assert set(trie.values()) == {0}
+
+
+def _join(parts, sep="-"):
+    return sep.join(parts)
+
+
+class _Joiner:
+    def __init__(self, sep):
+        self.sep = sep
+
+    def __call__(self, parts):
+        return self.sep.join(parts)
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        pytest.param(_join, id="function"),
+        pytest.param(functools.partial(_join, sep="-"), id="partial"),
+        pytest.param("-".join, id="bound-method"),
+        pytest.param(staticmethod(_join), id="staticmethod"),
+        pytest.param(classmethod(lambda _, parts: "-".join(parts)), id="classmethod"),
+        pytest.param(_Joiner("-"), id="callable-instance"),
+    ],
+)
+def test_custom_key_factory(factory):
+    class DashTrie(BaseTrie):
+        key_factory = factory
+
+    trie = DashTrie({"": 0, "ba": 1, "ab": 2, "ac": 3})
+    assert list(trie.iteritems()) == [("", 0), ("b-a", 1), ("a-b", 2), ("a-c", 3)]
+    assert trie.longest_prefix_item("abc") == ("a-b", 2)
+    assert list(trie.iter_prefixes("abc")) == ["", "a-b"]
+    assert list(trie.iter_prefix_items("abc")) == [("", 0), ("a-b", 2)]
 
 
 def test_longest_prefix(trie, key):
