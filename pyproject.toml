@@ -56,8 +56,6 @@ ignore = [
 "tests/*" = [
     "ANN",     # flake8-annotations
     "S101",    # assert
-    "PT009",   # pytest unittest assertion
-    "PT027",   # pytest unittest raises assertion
     "PLR2004", # magic value comparison
 ]
 
