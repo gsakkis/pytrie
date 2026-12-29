@@ -3,7 +3,7 @@ import pickle
 
 import pytest
 
-from pytrie import Node, SortedStringTrie, SortedTrie, StringTrie, Trie
+from pytrie import NULL, Node, SortedStringTrie, SortedTrie, StringTrie, Trie
 
 WORDS = ["an", "ant", "all", "allot", "alloy", "aloe", "are", "ate", "be"]
 
@@ -163,6 +163,60 @@ def test_pickle(trie, proto):
     assert unpickled == trie
     assert type(unpickled) is type(trie)
     assert unpickled is not trie
+
+
+# Pickles of each class with keys "an" and "ant", made by pytrie 0.4.0 (protocol 4).
+# Back then a trie pickled its tree of nodes, so loading them uses Node.__setstate__.
+OLD_PICKLES = {
+    Trie: (
+        b"\x80\x04\x95s\x00\x00\x00\x00\x00\x00\x00\x8c\x06pytrie\x94\x8c\x04Trie"
+        b"\x94\x93\x94)\x81\x94}\x94\x8c\x05_root\x94h\x00\x8c\x04Node\x94\x93\x94"
+        b")\x81\x94h\x00\x8c\x04NULL\x94\x93\x94}\x94\x8c\x01a\x94h\x07)\x81\x94h"
+        b"\n}\x94\x8c\x01n\x94h\x07)\x81\x94K\x00}\x94\x8c\x01t\x94h\x07)\x81\x94K"
+        b"\x01}\x94\x86\x94bs\x86\x94bs\x86\x94bs\x86\x94bsb."
+    ),
+    StringTrie: (
+        b"\x80\x04\x95y\x00\x00\x00\x00\x00\x00\x00\x8c\x06pytrie\x94\x8c\nStringT"
+        b"rie\x94\x93\x94)\x81\x94}\x94\x8c\x05_root\x94h\x00\x8c\x04Node\x94\x93"
+        b"\x94)\x81\x94h\x00\x8c\x04NULL\x94\x93\x94}\x94\x8c\x01a\x94h\x07)\x81"
+        b"\x94h\n}\x94\x8c\x01n\x94h\x07)\x81\x94K\x00}\x94\x8c\x01t\x94h\x07)\x81"
+        b"\x94K\x01}\x94\x86\x94bs\x86\x94bs\x86\x94bs\x86\x94bsb."
+    ),
+    SortedTrie: (
+        b"\x80\x04\x95\xc7\x00\x00\x00\x00\x00\x00\x00\x8c\x06pytrie\x94\x8c\nSort"
+        b"edTrie\x94\x93\x94)\x81\x94}\x94\x8c\x05_root\x94h\x00\x8c\x0b_SortedNod"
+        b"e\x94\x93\x94)\x81\x94h\x00\x8c\x04NULL\x94\x93\x94\x8c\x1bsortedcontain"
+        b"ers.sorteddict\x94\x8c\nSortedDict\x94\x93\x94N}\x94\x8c\x01a\x94h\x07)"
+        b"\x81\x94h\nh\rN}\x94\x8c\x01n\x94h\x07)\x81\x94K\x00h\rN}\x94\x8c\x01t"
+        b"\x94h\x07)\x81\x94K\x01h\rN}\x94\x86\x94R\x94\x86\x94bs\x86\x94R\x94\x86"
+        b"\x94bs\x86\x94R\x94\x86\x94bs\x86\x94R\x94\x86\x94bsb."
+    ),
+    SortedStringTrie: (
+        b"\x80\x04\x95\xcd\x00\x00\x00\x00\x00\x00\x00\x8c\x06pytrie\x94\x8c\x10So"
+        b"rtedStringTrie\x94\x93\x94)\x81\x94}\x94\x8c\x05_root\x94h\x00\x8c\x0b_S"
+        b"ortedNode\x94\x93\x94)\x81\x94h\x00\x8c\x04NULL\x94\x93\x94\x8c\x1bsorte"
+        b"dcontainers.sorteddict\x94\x8c\nSortedDict\x94\x93\x94N}\x94\x8c\x01a"
+        b"\x94h\x07)\x81\x94h\nh\rN}\x94\x8c\x01n\x94h\x07)\x81\x94K\x00h\rN}\x94"
+        b"\x8c\x01t\x94h\x07)\x81\x94K\x01h\rN}\x94\x86\x94R\x94\x86\x94bs\x86\x94"
+        b"R\x94\x86\x94bs\x86\x94R\x94\x86\x94bs\x86\x94R\x94\x86\x94bsb."
+    ),
+}
+
+
+def test_load_old_pickle(trie_cls, key):
+    trie = pickle.loads(OLD_PICKLES[trie_cls])  # noqa: S301
+    assert type(trie) is trie_cls
+    assert trie == {key("an"): 0, key("ant"): 1}
+
+
+def test_node_pickle():
+    node = Node()
+    node.children["a"] = Node(1)
+    unpickled = pickle.loads(pickle.dumps(node))  # noqa: S301
+    assert unpickled.value is NULL
+    assert unpickled.children.keys() == {"a"}
+    assert unpickled.children["a"].value == 1
+    assert unpickled.children["a"].children == {}
 
 
 def test_repr(trie, trie_cls):
