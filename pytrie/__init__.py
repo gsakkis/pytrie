@@ -118,8 +118,14 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         self._len = 0
         self.update(other, **kwargs)
 
+    @overload
     @classmethod
-    def fromkeys(cls, iterable: Iterable[K], value: V = None) -> Self:
+    def fromkeys(cls, iterable: Iterable[K]) -> BaseTrie[P, K, Any | None]: ...
+    @overload
+    @classmethod
+    def fromkeys(cls, iterable: Iterable[K], value: V) -> BaseTrie[P, K, V]: ...
+    @classmethod
+    def fromkeys(cls, iterable: Iterable[K], value: Any = None) -> BaseTrie[P, K, Any]:
         """
         Create a new trie with keys from ``iterable`` and values set to
         ``value``.
