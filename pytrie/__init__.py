@@ -159,6 +159,7 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
         self._root = self.NodeFactory()
         # Incremented when a key is added/removed so that iterators can detect changes
         self._version = 0
+        self._len = 0
         self.update(other, **kwargs)
 
     @classmethod
@@ -396,10 +397,7 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
     # ----- original mapping API methods ----------------------------------------
 
     def __len__(self) -> int:
-        return len(self._root)
-
-    def __bool__(self) -> bool:
-        return self._root.value is not NULL or bool(self._root.children)
+        return self._len
 
     def __iter__(self) -> Iterator[K]:
         return self.iterkeys()
@@ -426,6 +424,7 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
                 node = next_node
         if node.value is NULL:
             self._version += 1
+            self._len += 1
         node.value = value
 
     def __delitem__(self, key: K) -> None:
@@ -439,6 +438,7 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
         if node is None or node.value is NULL:
             raise KeyError(key)
         self._version += 1
+        self._len -= 1
         node.value = NULL
         while node.value is NULL and not node.children and nodes_parts:
             node, part = nodes_parts.pop()
@@ -447,6 +447,7 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
     @override
     def clear(self) -> None:
         self._version += 1
+        self._len = 0
         self._root.value = NULL
         self._root.children.clear()
 
@@ -464,13 +465,17 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
         self,
     ) -> tuple[type[Self], tuple[()], dict[str, object], None, Iterator[tuple[K, V]]]:
         state = self.__dict__.copy()
-        del state["_root"], state["_version"]
+        del state["_root"], state["_version"], state["_len"]
         # see https://peps.python.org/pep-0307/#extended-reduce-api
         return self.__class__, (), state, None, self.iteritems()
 
     def __setstate__(self, state: dict[str, object]) -> None:
-        self._version = 0  # missing from 0.4.0 pickles
         self.__dict__.update(state)
+        # Missing when loading 0.4.0 pickles, which don't call __init__.
+        if not hasattr(self, "_version"):
+            self._version = 0
+        if not hasattr(self, "_len"):
+            self._len = len(self._root)
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}({dict(self.iteritems())!r})"

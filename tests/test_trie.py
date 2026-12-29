@@ -232,6 +232,7 @@ def test_load_old_pickle(trie_cls, key):
     trie = pickle.loads(OLD_PICKLES[trie_cls])  # noqa: S301
     assert type(trie) is trie_cls
     assert trie == {key("an"): 0, key("ant"): 1}
+    assert len(trie) == 2
 
 
 def test_node_pickle():
