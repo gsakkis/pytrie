@@ -99,18 +99,28 @@ class Node(Generic[P, V]):
 
     def __len__(self) -> int:
         """Return the number of keys in the subtree rooted at this node."""
-        return int(self.value is not NULL) + sum(map(len, self.children.values()))
+        n = 0
+        stack: list[Node[P, V]] = [self]
+        while stack:
+            node = stack.pop()
+            n += int(node.value is not NULL)
+            stack.extend(node.children.values())
+        return n
 
     def __repr__(self) -> str:
         value = "NULL" if self.value is NULL else repr(self.value)
         return f"({value}, {dict(self.children)!r})"
 
     def __copy__(self) -> Self:
-        clone = self.__class__(self.value)
-        clone_children = clone.children
-        for key, child in self.children.items():
-            clone_children[key] = child.__copy__()
-        return clone
+        self_clone = self.__class__(self.value)
+        stack: list[tuple[Node[P, V], Node[P, V]]] = [(self, self_clone)]
+        while stack:
+            orig, clone = stack.pop()
+            for key, orig_child in orig.children.items():
+                clone_child = orig_child.__class__(orig_child.value)
+                clone.children[key] = clone_child
+                stack.append((orig_child, clone_child))
+        return self_clone
 
     def __getstate__(self) -> tuple[V | NullType, dict[P, Node[P, V]]]:
         return self.value, self.children
@@ -337,20 +347,19 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
         :param prefix: If not None, yield only the values associated with keys
             prefixed by ``prefix``.
         """
+        if prefix is None:
+            node = self._root
+        else:
+            node = self._find(prefix)
+            if node is None:
+                node = self.NodeFactory()
 
-        def generator(node: Node[P, V]) -> Iterator[V]:
+        stack = [node]
+        while stack:
+            node = stack.pop()
             if node.value is not NULL:
                 yield node.value
-            for child in node.children.values():
-                yield from generator(child)
-
-        if prefix is None:
-            root = self._root
-        else:
-            root = self._find(prefix)
-            if root is None:
-                root = self.NodeFactory()
-        return generator(root)
+            stack.extend(reversed(node.children.values()))
 
     def iteritems(self, prefix: Iterable[P] | None = None) -> Iterator[tuple[K, V]]:
         """Return an iterator over this trie's items (``(key,value)`` tuples).
@@ -358,27 +367,23 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
         :param prefix: If not None, yield only the items associated with keys
             prefixed by ``prefix``.
         """
-        parts: list[P] = []
+        parts = []
+        node = self._root
+        for part in prefix or ():
+            parts.append(part)
+            node = node.children.get(part)
+            if node is None:
+                node = self.NodeFactory()
+                break
+
         key_factory = self.KeyFactory
-
-        def generator(node: Node[P, V]) -> Iterator[tuple[K, V]]:
+        stack = [(node, parts)]
+        while stack:
+            node, parts = stack.pop()
             if node.value is not NULL:
-                yield (key_factory(parts), node.value)
-            for part, child in node.children.items():
-                parts.append(part)
-                yield from generator(child)
-                del parts[-1]
-
-        root = self._root
-        if prefix is not None:
-            for part in prefix:
-                parts.append(part)
-                root = root.children.get(part)
-                if root is None:
-                    root = self.NodeFactory()
-                    break
-
-        return generator(root)
+                yield key_factory(parts), node.value
+            for part, child in reversed(node.children.items()):
+                stack.append((child, [*parts, part]))
 
     # ----- original mapping API methods ----------------------------------------
 
@@ -442,6 +447,14 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
 
     def __copy__(self) -> Self:
         return self.copy()
+
+    def __reduce__(
+        self,
+    ) -> tuple[type[Self], tuple[()], dict[str, object], None, Iterator[tuple[K, V]]]:
+        state = self.__dict__.copy()
+        del state["_root"]
+        # see https://peps.python.org/pep-0307/#extended-reduce-api
+        return self.__class__, (), state, None, self.iteritems()
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}({dict(self.iteritems())!r})"
