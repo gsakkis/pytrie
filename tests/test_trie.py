@@ -3,7 +3,7 @@ import pickle
 
 import pytest
 
-from pytrie import Node, SortedStringTrie, SortedTrie, StringTrie, Trie
+from pytrie import SortedStringTrie, SortedTrie, StringTrie, Trie
 
 WORDS = ["an", "ant", "all", "allot", "alloy", "aloe", "are", "ate", "be"]
 
@@ -21,7 +21,7 @@ def trie(trie_cls):
 @pytest.fixture
 def key(trie_cls):
     """Convert a string to the key type of ``trie_cls``: str or tuple of chars."""
-    return trie_cls.KeyFactory
+    return trie_cls.key_factory
 
 
 @pytest.fixture
@@ -194,13 +194,6 @@ def test_repr(trie, trie_cls):
     evaled = eval(repr(trie))  # noqa: S307
     assert evaled == trie
     assert type(evaled) is trie_cls
-
-
-def test_node_repr():
-    node = Node()
-    assert repr(node) == "(NULL, {})"
-    node.children["a"] = Node(1)
-    assert repr(node) == "(NULL, {'a': (1, {})})"
 
 
 @pytest.mark.parametrize(

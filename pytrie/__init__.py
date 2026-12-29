@@ -44,7 +44,7 @@ KeyError: 'alsa'
 
 from __future__ import annotations
 
-__all__ = ["Node", "SortedStringTrie", "SortedTrie", "StringTrie", "Trie"]
+__all__ = ["SortedStringTrie", "SortedTrie", "StringTrie", "Trie"]
 
 from collections.abc import Callable, Hashable, Iterable, Iterator, MutableMapping
 from copy import copy
@@ -64,40 +64,30 @@ class NullType(Enum):
 NULL = NullType.NULL
 
 
-class Node[P: Hashable, V]:
-    """Trie node class.
+class _Node[P: Hashable, V]:
+    """A trie node.
 
-    Subclasses may extend it to replace :attr:`ChildrenFactory` with a different
-    mapping class (e.g. `sorteddict <http://pypi.python.org/pypi/sorteddict/>`_)
-
-    :ivar value: The value of the key corresponding to this node or
-        :const:`NULL` if there is no such key.
-    :ivar children: A ``{key-part : child-node}`` mapping.
+    :ivar value: The value of the key ending at this node, or :const:`NULL` if
+        no key ends here.
+    :ivar children: A ``{key part: child node}`` dict.
     """
 
     __slots__ = ("children", "value")
 
     value: V | NullType
-    children: dict[P, Node[P, V]]
-
-    #: A callable for creating a new :attr:`children` mapping.
-    ChildrenFactory: Callable[[], dict[P, Node[P, V]]] = dict
+    children: dict[P, _Node[P, V]]
 
     def __init__(self, value: V | NullType = NULL) -> None:
         self.value = value
-        self.children = self.ChildrenFactory()
+        self.children = {}
 
-    def __repr__(self) -> str:
-        value = "NULL" if self.value is NULL else repr(self.value)
-        return f"({value}, {dict(self.children)!r})"
-
-    def __copy__(self) -> Self:
-        self_clone = self.__class__(self.value)
-        stack: list[tuple[Node[P, V], Node[P, V]]] = [(self, self_clone)]
+    def __copy__(self) -> _Node[P, V]:
+        self_clone = _Node(self.value)
+        stack: list[tuple[_Node[P, V], _Node[P, V]]] = [(self, self_clone)]
         while stack:
             orig, clone = stack.pop()
             for key, orig_child in orig.children.items():
-                clone_child = orig_child.__class__(orig_child.value)
+                clone_child = _Node(orig_child.value)
                 clone.children[key] = clone_child
                 stack.append((orig_child, clone_child))
         return self_clone
@@ -111,10 +101,7 @@ class Trie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
     """
 
     #: Callable for forming a key from its parts.
-    KeyFactory: Callable[[list[P]], K] = tuple  # pyrefly: ignore[bad-assignment]
-
-    #: Callable for creating new trie nodes.
-    NodeFactory = Node
+    key_factory: Callable[[list[P]], K] = tuple  # pyrefly: ignore[bad-assignment]
 
     def __init__(
         self,
@@ -126,7 +113,7 @@ class Trie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
 
         Parameters are the same with ``dict()``.
         """
-        self._root = self.NodeFactory()
+        self._root = _Node()
         # Incremented when a key is added/removed so that iterators can detect changes
         self._version = 0
         self._len = 0
@@ -229,7 +216,7 @@ class Trie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         # NullType.NULL, not NULL: pyrefly 1.5.3 widens NULL after a loop with break.
         if longest_prefix_value is not NullType.NULL:
             del prefix[max_non_null_index + 1 :]
-            return self.KeyFactory(prefix), longest_prefix_value
+            return self.key_factory(prefix), longest_prefix_value
         if default is not NullType.NULL:
             return default
         raise KeyError(key)
@@ -239,7 +226,7 @@ class Trie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         Return an iterator over the keys of this trie that are prefixes of
         ``key``.
         """
-        key_factory = self.KeyFactory
+        key_factory = self.key_factory
         node = self._root
         if node.value is not NULL:
             yield key_factory([])
@@ -270,7 +257,7 @@ class Trie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         """Return an iterator over the items (``(key,value)`` tuples) of this
         trie that are associated with keys that are prefixes of ``key``.
         """
-        key_factory = self.KeyFactory
+        key_factory = self.key_factory
         node = self._root
         if node.value is not NULL:
             yield (key_factory([]), node.value)
@@ -329,7 +316,7 @@ class Trie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         else:
             node = self._find(prefix)
             if node is None:
-                node = self.NodeFactory()
+                node = _Node()
 
         version = self._version
         stack = [node]
@@ -353,10 +340,10 @@ class Trie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
             parts.append(part)
             node = node.children.get(part)
             if node is None:
-                node = self.NodeFactory()
+                node = _Node()
                 break
 
-        key_factory = self.KeyFactory
+        key_factory = self.key_factory
         version = self._version
         stack = [(node, parts)]
         while stack:
@@ -389,11 +376,10 @@ class Trie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
 
     def __setitem__(self, key: K, value: V) -> None:
         node = self._root
-        factory = self.NodeFactory
         for part in key:
             child = node.children.get(part)
             if child is None:
-                child = node.children.setdefault(part, factory())
+                child = node.children.setdefault(part, _Node())
             node = child
         if node.value is NULL:
             self._version += 1
@@ -446,11 +432,11 @@ class Trie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         return f"{self.__class__.__name__}({dict(self.iteritems())!r})"
 
     @staticmethod
-    def _children(node: Node[P, V]) -> dict[P, Node[P, V]]:
+    def _children(node: _Node[P, V]) -> dict[P, _Node[P, V]]:
         """Return the children of ``node``, ordered as iteration should visit them."""
         return node.children
 
-    def _find(self, key: Iterable[P]) -> Node[P, V] | None:
+    def _find(self, key: Iterable[P]) -> _Node[P, V] | None:
         node = self._root
         for part in key:
             node = node.children.get(part)
@@ -462,7 +448,7 @@ class Trie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
 class StringTrie[V](Trie[str, str, V]):
     """A more appropriate for string keys :class:`Trie`."""
 
-    KeyFactory = "".join
+    key_factory = "".join
 
 
 class SortedTrie[P: Hashable, K: Iterable[Any], V](Trie[P, K, V]):
@@ -472,7 +458,7 @@ class SortedTrie[P: Hashable, K: Iterable[Any], V](Trie[P, K, V]):
 
     @staticmethod
     @override
-    def _children(node: Node[P, V]) -> dict[P, Node[P, V]]:
+    def _children(node: _Node[P, V]) -> dict[P, _Node[P, V]]:
         children = node.children
         if len(children) <= 1:  # most nodes: nothing to sort
             return children

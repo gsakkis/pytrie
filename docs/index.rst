@@ -19,7 +19,7 @@ Classes
 ~~~~~~~
 .. autoclass:: Trie
     :show-inheritance:
-    :members: __init__, fromkeys, KeyFactory, NodeFactory
+    :members: __init__, fromkeys, key_factory
 .. autoclass:: StringTrie
     :show-inheritance:
 .. autoclass:: SortedTrie
@@ -56,7 +56,6 @@ Original mapping API methods
 The following methods have the standard mapping signature and semantics.
 
 .. automethod:: Trie.__len__
-.. automethod:: Trie.__bool__
 .. automethod:: Trie.__iter__
 .. automethod:: Trie.__contains__
 .. automethod:: Trie.__getitem__
@@ -66,16 +65,6 @@ The following methods have the standard mapping signature and semantics.
 .. automethod:: Trie.clear
 .. automethod:: Trie.copy
 
-Internals
-~~~~~~~~~
-Tries are implemented as trees of :class:`Node` instances. You don't need to
-worry about them unless unless you want to extend or replace :class:`Node` with
-a new node factory and bind it to :attr:`Trie.NodeFactory`.
-
-.. autoclass:: Node
-    :show-inheritance:
-    :members:
-    
 Indices and tables
 ==================
 
