@@ -8,12 +8,14 @@ plus a few more extra tests.
 
 from collections import UserDict
 
-from pytrie import StringTrie
+import pytest
+
+from pytrie import SortedStringTrie, StringTrie
 
 from . import mapping_tests
 
 
-class BasicTestMappingTrie(mapping_tests.BasicTestMappingProtocol):
+class TestMappingTrie(mapping_tests.TestMappingProtocol):
     # Functions that can be useful to override to adapt to dictionary
     # semantics
 
@@ -21,72 +23,65 @@ class BasicTestMappingTrie(mapping_tests.BasicTestMappingProtocol):
     type2test = StringTrie
 
     def _reference(self):
-        """
-        Return a dictionary of values which are invariant by storage in the
-        object under test.
-        """
+        # The last item is held out as "not in the mapping": "key" is a prefix of
+        # the stored keys, so lookups hit a node that exists but has no value.
         return {"key1": "value1", "key2": (1, 2, 3), "key": None}
 
     def test_values(self):
         d = self._empty_mapping()
-        self.assertEqual(d.values(), [])
+        assert d.values() == []
+        d = self._full_mapping({"1": 2})
+        assert d.values() == [2]
 
     def test_items(self):
         d = self._empty_mapping()
-        self.assertEqual(d.items(), [])
-
-
-class TestMappingTrie(BasicTestMappingTrie, mapping_tests.TestMappingProtocol):
-    def test_values(self):
-        super().test_values()
+        assert d.items() == []
         d = self._full_mapping({"1": 2})
-        self.assertEqual(d.values(), [2])
-
-    def test_items(self):
-        super().test_items()
-        d = self._full_mapping({"1": 2})
-        self.assertEqual(d.items(), [("1", 2)])
+        assert d.items() == [("1", 2)]
 
     def test_clear(self):
         d = self._full_mapping(self.reference)
         d.clear()
-        self.assertEqual(d, {})
-        self.assertRaises(TypeError, d.clear, None)
+        assert d == {}
+        with pytest.raises(TypeError):
+            d.clear(None)
 
     def test_update(self):
-        BasicTestMappingTrie.test_update(self)
+        # Not super(): TestMappingProtocol.test_update uses int keys, which
+        # are not iterable.
+        mapping_tests.BasicTestMappingProtocol.test_update(self)
         # mapping argument
         d = self._empty_mapping()
         d.update({"1": 100})
         d.update({"2": 20})
         d.update({"1": 1, "2": 2, "3": 3})
-        self.assertEqual(d, {"1": 1, "2": 2, "3": 3})
+        assert d == {"1": 1, "2": 2, "3": 3}
 
         # no argument
         d.update()
-        self.assertEqual(d, {"1": 1, "2": 2, "3": 3})
+        assert d == {"1": 1, "2": 2, "3": 3}
 
         # keyword arguments
         d = self._empty_mapping()
         d.update(x=100)
         d.update(y=20)
         d.update(x=1, y=2, z=3)
-        self.assertEqual(d, {"x": 1, "y": 2, "z": 3})
+        assert d == {"x": 1, "y": 2, "z": 3}
 
         # item sequence
         d = self._empty_mapping()
         d.update([("x", 100), ("y", 20)])
-        self.assertEqual(d, {"x": 100, "y": 20})
+        assert d == {"x": 100, "y": 20}
 
         # Both item sequence and keyword arguments
         d = self._empty_mapping()
         d.update([("x", 100), ("y", 20)], x=1, y=2)
-        self.assertEqual(d, {"x": 1, "y": 2})
+        assert d == {"x": 1, "y": 2}
 
         # iterator
         d = self._full_mapping({"1": 3, "2": 4})
         d.update(self._full_mapping({"1": 2, "3": 4, "5": 6}).iteritems())
-        self.assertEqual(d, {"1": 2, "2": 4, "3": 4, "5": 6})
+        assert d == {"1": 2, "2": 4, "3": 4, "5": 6}
 
         class SimpleUserDict:
             def __init__(self):
@@ -100,41 +95,41 @@ class TestMappingTrie(BasicTestMappingTrie, mapping_tests.TestMappingProtocol):
 
         d.clear()
         d.update(SimpleUserDict())
-        self.assertEqual(d, {"1": 1, "2": 2, "3": 3})
+        assert d == {"1": 1, "2": 2, "3": 3}
 
     def test_fromkeys(self):
-        self.assertEqual(
-            self.type2test.fromkeys("abc"), {"a": None, "b": None, "c": None}
-        )
+        assert self.type2test.fromkeys("abc") == {"a": None, "b": None, "c": None}
         d = self._empty_mapping()
-        self.assertTrue(d.fromkeys("abc") is not d)
-        self.assertEqual(d.fromkeys("abc"), {"a": None, "b": None, "c": None})
-        self.assertEqual(d.fromkeys(("4", "5"), 0), {"4": 0, "5": 0})
-        self.assertEqual(d.fromkeys([]), {})
+        assert d.fromkeys("abc") is not d
+        assert d.fromkeys("abc") == {"a": None, "b": None, "c": None}
+        assert d.fromkeys(("4", "5"), 0) == {"4": 0, "5": 0}
+        assert d.fromkeys([]) == {}
 
         def g():
             yield "1"
 
-        self.assertEqual(d.fromkeys(g()), {"1": None})
-        self.assertRaises(TypeError, d.fromkeys, 3)
+        assert d.fromkeys(g()) == {"1": None}
+        with pytest.raises(TypeError):
+            d.fromkeys(3)
 
         class DictLike(self.type2test):
             pass
 
-        self.assertEqual(DictLike.fromkeys("a"), {"a": None})
-        self.assertEqual(DictLike().fromkeys("a"), {"a": None})
-        self.assertTrue(DictLike.fromkeys("a").__class__ is DictLike)
-        self.assertTrue(DictLike().fromkeys("a").__class__ is DictLike)
-        self.assertTrue(type(DictLike.fromkeys("a")) is DictLike)
+        assert DictLike.fromkeys("a") == {"a": None}
+        assert DictLike().fromkeys("a") == {"a": None}
+        assert DictLike.fromkeys("a").__class__ is DictLike
+        assert DictLike().fromkeys("a").__class__ is DictLike
+        assert type(DictLike.fromkeys("a")) is DictLike
 
         class MyDict(self.type2test):
             def __new__(cls):
                 return UserDict()
 
         ud = MyDict.fromkeys("ab")
-        self.assertEqual(ud, {"a": None, "b": None})
-        self.assertTrue(isinstance(ud, UserDict))
-        self.assertRaises(TypeError, dict.fromkeys)
+        assert ud == {"a": None, "b": None}
+        assert isinstance(ud, UserDict)
+        with pytest.raises(TypeError):
+            dict.fromkeys()
 
         class Error(Exception):
             pass
@@ -143,7 +138,8 @@ class TestMappingTrie(BasicTestMappingTrie, mapping_tests.TestMappingProtocol):
             def __init__(self):
                 raise Error
 
-        self.assertRaises(Error, BadDict1.fromkeys, [1])
+        with pytest.raises(Error):
+            BadDict1.fromkeys([1])
 
         class BadSeq:
             def __iter__(self):
@@ -152,47 +148,40 @@ class TestMappingTrie(BasicTestMappingTrie, mapping_tests.TestMappingProtocol):
             def __next__(self):
                 raise Error
 
-        self.assertRaises(Error, self.type2test.fromkeys, BadSeq())
+        with pytest.raises(Error):
+            self.type2test.fromkeys(BadSeq())
 
         class BadDict2(self.type2test):
             def __setitem__(self, key, value):
                 raise Error
 
-        self.assertRaises(Error, BadDict2.fromkeys, [1])
+        with pytest.raises(Error):
+            BadDict2.fromkeys([1])
 
     def test_copy(self):
         d = self._full_mapping({"1": 1, "2": 2, "3": 3, "": []})
 
         d2 = d.copy()
-        self.assertEqual(d2, d)
+        assert d2 == d
 
         d[""].append("x")
-        self.assertEqual(d2[""], ["x"])
+        assert d2[""] == ["x"]
 
         d["4"] = 4
-        self.assertNotEqual(d2, d)
+        assert d2 != d
 
         d2["4"] = 4
-        self.assertEqual(d2, d)
+        assert d2 == d
 
         d2["5"] = 5
-        self.assertNotEqual(d2, d)
+        assert d2 != d
 
         d = self._empty_mapping()
-        self.assertEqual(d.copy(), d)
-        self.assertTrue(isinstance(d.copy(), d.__class__))
-        self.assertRaises(TypeError, d.copy, None)
-
-    def test_pop(self):
-        BasicTestMappingTrie.test_pop(self)
-        # Tests for pop with specified key
-        d = self._empty_mapping()
-        k, v = "abc", "def"
-        self.assertEqual(d.pop(k, v), v)
-        d[k] = v
-        self.assertEqual(d.pop(k, 1), v)
+        assert d.copy() == d
+        assert isinstance(d.copy(), d.__class__)
+        with pytest.raises(TypeError):
+            d.copy(None)
 
 
-class TestMappingTrieSubclass(TestMappingTrie):
-    class type2test(StringTrie):  # noqa: N801
-        pass
+class TestMappingSortedStringTrie(TestMappingTrie):
+    type2test = SortedStringTrie
