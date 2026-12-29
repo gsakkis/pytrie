@@ -357,27 +357,23 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
         :param prefix: If not None, yield only the items associated with keys
             prefixed by ``prefix``.
         """
-        parts: list[P] = []
+        parts = []
+        node = self._root
+        for part in prefix or ():
+            parts.append(part)
+            node = node.children.get(part)
+            if node is None:
+                node = self.NodeFactory()
+                break
+
         key_factory = self.KeyFactory
-
-        def generator(node: Node[P, V]) -> Iterator[tuple[K, V]]:
+        stack = [(node, parts)]
+        while stack:
+            node, parts = stack.pop()
             if node.value is not NULL:
-                yield (key_factory(parts), node.value)
-            for part, child in node.children.items():
-                parts.append(part)
-                yield from generator(child)
-                del parts[-1]
-
-        root = self._root
-        if prefix is not None:
-            for part in prefix:
-                parts.append(part)
-                root = root.children.get(part)
-                if root is None:
-                    root = self.NodeFactory()
-                    break
-
-        return generator(root)
+                yield key_factory(parts), node.value
+            for part, child in reversed(node.children.items()):
+                stack.append((child, [*parts, part]))
 
     # ----- original mapping API methods ----------------------------------------
 
