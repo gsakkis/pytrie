@@ -39,6 +39,13 @@ class TestMappingTrie(mapping_tests.TestMappingProtocol):
         d = self._full_mapping({"1": 2})
         assert d.items() == [("1", 2)]
 
+    def test_contains(self):
+        super().test_contains()
+        # Non-iterable keys can't be in a trie
+        d = self._full_mapping(self.reference)
+        for key in (None, 0, 1.5):
+            assert key not in d
+
     def test_clear(self):
         d = self._full_mapping(self.reference)
         d.clear()

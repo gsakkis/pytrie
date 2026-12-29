@@ -359,7 +359,9 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         return self.iterkeys()
 
     @override
-    def __contains__(self, key: K) -> bool:  # pyrefly: ignore[bad-override]
+    def __contains__(self, key: object) -> bool:
+        if not isinstance(key, Iterable):
+            return False
         node = self._find(key)
         return node is not None and node.value is not NULL
 
