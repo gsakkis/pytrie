@@ -9,4 +9,4 @@ repos:
     hooks:
       - id: pyrefly-check
         pass_filenames: false
-        additional_dependencies: [sortedcontainers]
+        additional_dependencies: [typing_extensions]

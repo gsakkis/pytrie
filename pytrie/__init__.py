@@ -48,20 +48,17 @@ __all__ = ["BaseTrie", "SortedStringTrie", "SortedTrie", "StringTrie", "Trie"]
 
 from collections.abc import Callable, Hashable, Iterable, Iterator, MutableMapping
 from copy import copy
-from enum import Enum
 from operator import itemgetter
 from typing import TYPE_CHECKING, Any, Self, overload, override
+
+from typing_extensions import sentinel
 
 if TYPE_CHECKING:
     from _typeshed import SupportsKeysAndGetItem
 
 
-class NullType(Enum):
-    NULL = "NULL"
-
-
 # Singleton sentinel for nodes without a value.
-NULL = NullType.NULL
+NULL = sentinel("NULL")
 
 
 class _Node[P: Hashable, V]:
@@ -74,10 +71,10 @@ class _Node[P: Hashable, V]:
 
     __slots__ = ("children", "value")
 
-    value: V | NullType
+    value: V | NULL
     children: dict[P, _Node[P, V]]
 
-    def __init__(self, value: V | NullType = NULL) -> None:
+    def __init__(self, value: V | NULL = NULL) -> None:
         self.value = value
         self.children = {}
 
@@ -140,9 +137,7 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
     def longest_prefix(self, key: Iterable[P]) -> K: ...
     @overload
     def longest_prefix[T](self, key: Iterable[P], default: T) -> K | T: ...
-    def longest_prefix[T](
-        self, key: Iterable[P], default: T | NullType = NULL
-    ) -> K | T:
+    def longest_prefix[T](self, key: Iterable[P], default: T | NULL = NULL) -> K | T:
         """Return the longest key in this trie that is a prefix of ``key``.
 
         If the trie doesn't contain any prefix of ``key``:
@@ -161,7 +156,7 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
     @overload
     def longest_prefix_value[T](self, key: Iterable[P], default: T) -> V | T: ...
     def longest_prefix_value[T](
-        self, key: Iterable[P], default: T | NullType = NULL
+        self, key: Iterable[P], default: T | NULL = NULL
     ) -> V | T:
         """Return the value associated with the longest key in this trie that is
         a prefix of ``key``.
@@ -179,10 +174,9 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
             value = node.value
             if value is not NULL:
                 longest_prefix_value = value
-        # NullType.NULL, not NULL: pyrefly 1.5.3 widens NULL after a loop with break.
-        if longest_prefix_value is not NullType.NULL:
+        if longest_prefix_value is not NULL:
             return longest_prefix_value
-        if default is not NullType.NULL:
+        if default is not NULL:
             return default
         raise KeyError(key)
 
@@ -193,7 +187,7 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         self, key: Iterable[P], default: T
     ) -> tuple[K, V] | T: ...
     def longest_prefix_item[T](
-        self, key: Iterable[P], default: T | NullType = NULL
+        self, key: Iterable[P], default: T | NULL = NULL
     ) -> tuple[K, V] | T:
         """Return the item (``(key,value)`` tuple) associated with the longest
         key in this trie that is a prefix of ``key``.
@@ -215,11 +209,10 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
             if value is not NULL:
                 longest_prefix_value = value
                 max_non_null_index = i
-        # NullType.NULL, not NULL: pyrefly 1.5.3 widens NULL after a loop with break.
-        if longest_prefix_value is not NullType.NULL:
+        if longest_prefix_value is not NULL:
             del prefix[max_non_null_index + 1 :]
             return type(self).key_factory(prefix), longest_prefix_value
-        if default is not NullType.NULL:
+        if default is not NULL:
             return default
         raise KeyError(key)
 
