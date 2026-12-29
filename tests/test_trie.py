@@ -232,9 +232,6 @@ def test_node_repr():
     assert repr(node) == "(NULL, {'a': (1, {})})"
 
 
-recursive = pytest.mark.xfail(raises=RecursionError, strict=True)
-
-
 @pytest.mark.parametrize(
     "check",
     [
@@ -250,15 +247,8 @@ recursive = pytest.mark.xfail(raises=RecursionError, strict=True)
         pytest.param(lambda t, k: t == {k: 1}, id="eq"),
         pytest.param(lambda t, k: repr({k: 1}) in repr(t), id="repr"),
         pytest.param(lambda t, k: t.copy()[k] == 1, id="copy"),
-        pytest.param(
-            lambda t, k: copy.deepcopy(t)[k] == 1, id="deepcopy", marks=recursive
-        ),
-        pytest.param(
-            lambda t, k: pickle.loads(pickle.dumps(t))[k] == 1,  # noqa: S301
-            id="pickle",
-            # Recursion depth of the C pickler varies by Python version and class.
-            marks=pytest.mark.xfail(raises=RecursionError, strict=False),
-        ),
+        pytest.param(lambda t, k: copy.deepcopy(t)[k] == 1, id="deepcopy"),
+        pytest.param(lambda t, k: pickle.loads(pickle.dumps(t))[k] == 1, id="pickle"),  # noqa: S301
     ],
 )
 def test_deep_key(trie_cls, key, check):

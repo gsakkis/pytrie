@@ -448,6 +448,14 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
     def __copy__(self) -> Self:
         return self.copy()
 
+    def __reduce__(
+        self,
+    ) -> tuple[type[Self], tuple[()], dict[str, object], None, Iterator[tuple[K, V]]]:
+        state = self.__dict__.copy()
+        del state["_root"]
+        # see https://peps.python.org/pep-0307/#extended-reduce-api
+        return self.__class__, (), state, None, self.iteritems()
+
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}({dict(self.iteritems())!r})"
 
