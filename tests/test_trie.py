@@ -48,8 +48,10 @@ def test_copy_module_does_not_share_nodes(trie):
         "al",  # node exists but has no value
     ],
 )
-def test_delitem_missing(trie, missing):
-    with pytest.raises(KeyError):
+def test_missing_key(trie, missing):
+    with pytest.raises(KeyError, match=f"'{missing}'"):
+        trie[missing]
+    with pytest.raises(KeyError, match=f"'{missing}'"):
         del trie[missing]
     assert len(trie) == len(WORDS)
 
@@ -89,7 +91,7 @@ def test_longest_prefix(trie, key):
     assert trie.longest_prefix("are") == key("are")
     assert trie.longest_prefix("alla") == key("all")
     assert trie.longest_prefix("allo") == key("all")
-    with pytest.raises(KeyError):
+    with pytest.raises(KeyError, match="'alumni'"):
         trie.longest_prefix("alumni")
     assert trie.longest_prefix("alumni", default=None) is None
     assert trie.longest_prefix("linux", default=-1) == -1
@@ -100,7 +102,7 @@ def test_longest_prefix_value(trie):
     assert trie.longest_prefix_value("are") == 6
     assert trie.longest_prefix_value("alla") == 2
     assert trie.longest_prefix_value("allo") == 2
-    with pytest.raises(KeyError):
+    with pytest.raises(KeyError, match="'alumni'"):
         trie.longest_prefix_value("alumni")
     assert trie.longest_prefix_value("alumni", default=None) is None
     assert trie.longest_prefix_value("linux", default=-1) == -1
@@ -111,7 +113,7 @@ def test_longest_prefix_item(trie, key):
     assert trie.longest_prefix_item("are") == (key("are"), 6)
     assert trie.longest_prefix_item("alla") == (key("all"), 2)
     assert trie.longest_prefix_item("allo") == (key("all"), 2)
-    with pytest.raises(KeyError):
+    with pytest.raises(KeyError, match="'alumni'"):
         trie.longest_prefix_item("alumni")
     assert trie.longest_prefix_item("alumni", default=None) is None
     assert trie.longest_prefix_item("linux", default=-1) == -1

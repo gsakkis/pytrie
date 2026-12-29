@@ -33,7 +33,7 @@ SortedStringTrie({'all': 2, 'allot': 3, 'alloy': 4, 'aloe': 5,
 >>> t.longest_prefix('alsa')
 Traceback (most recent call last):
     ...
-KeyError
+KeyError: 'alsa'
 >>> t.longest_prefix_value('alsa', default=-1)
 -1
 >>> list(t.iter_prefixes('allotment'))
@@ -222,7 +222,7 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
             return longest_prefix_value
         if default is not NullType.NULL:
             return default
-        raise KeyError
+        raise KeyError(key)
 
     @overload
     def longest_prefix_item(self, key: Iterable[P]) -> tuple[K, V]: ...
@@ -257,7 +257,7 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
             return self.KeyFactory(prefix), longest_prefix_value
         if default is not NullType.NULL:
             return default
-        raise KeyError
+        raise KeyError(key)
 
     def iter_prefixes(self, key: Iterable[P]) -> Iterator[K]:
         """
@@ -412,7 +412,7 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
     def __getitem__(self, key: K) -> V:
         node = self._find(key)
         if node is None or node.value is NULL:
-            raise KeyError
+            raise KeyError(key)
         return node.value
 
     def __setitem__(self, key: K, value: V) -> None:
@@ -437,7 +437,7 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
             if node is None:
                 break
         if node is None or node.value is NULL:
-            raise KeyError
+            raise KeyError(key)
         self._version += 1
         node.value = NULL
         while node.value is NULL and not node.children and nodes_parts:
