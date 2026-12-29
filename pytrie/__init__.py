@@ -49,9 +49,8 @@ __all__ = ["Node", "SortedStringTrie", "SortedTrie", "StringTrie", "Trie"]
 from collections.abc import Callable, Hashable, Iterable, Iterator, MutableMapping
 from copy import copy
 from enum import Enum
+from operator import itemgetter
 from typing import TYPE_CHECKING, Any, Self, overload, override
-
-import sortedcontainers
 
 if TYPE_CHECKING:
     from _typeshed import SupportsKeysAndGetItem
@@ -340,7 +339,7 @@ class Trie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
                 yield node.value
                 if self._version != version:
                     raise RuntimeError("trie keys changed during iteration")
-            stack.extend(reversed(node.children.values()))
+            stack.extend(reversed(self._children(node).values()))
 
     def iteritems(self, prefix: Iterable[P] | None = None) -> Iterator[tuple[K, V]]:
         """Return an iterator over this trie's items (``(key,value)`` tuples).
@@ -366,7 +365,7 @@ class Trie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
                 yield key_factory(parts), node.value
                 if self._version != version:
                     raise RuntimeError("trie keys changed during iteration")
-            for part, child in reversed(node.children.items()):
+            for part, child in reversed(self._children(node).items()):
                 stack.append((child, [*parts, part]))
 
     # ----- original mapping API methods ----------------------------------------
@@ -446,6 +445,11 @@ class Trie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}({dict(self.iteritems())!r})"
 
+    @staticmethod
+    def _children(node: Node[P, V]) -> dict[P, Node[P, V]]:
+        """Return the children of ``node``, ordered as iteration should visit them."""
+        return node.children
+
     def _find(self, key: Iterable[P]) -> Node[P, V] | None:
         node = self._root
         for part in key:
@@ -461,18 +465,18 @@ class StringTrie[V](Trie[str, str, V]):
     KeyFactory = "".join
 
 
-class _SortedNode[P: Hashable, V](Node[P, V]):
-    __slots__ = ()
-
-    ChildrenFactory = sortedcontainers.SortedDict
-
-
 class SortedTrie[P: Hashable, K: Iterable[Any], V](Trie[P, K, V]):
     """
     A :class:`Trie` that returns its keys (and associated values/items) sorted.
     """
 
-    NodeFactory = _SortedNode
+    @staticmethod
+    @override
+    def _children(node: Node[P, V]) -> dict[P, Node[P, V]]:
+        children = node.children
+        if len(children) <= 1:  # most nodes: nothing to sort
+            return children
+        return dict(sorted(children.items(), key=itemgetter(0)))
 
 
 class SortedStringTrie[V](SortedTrie[str, str, V], StringTrie[V]):

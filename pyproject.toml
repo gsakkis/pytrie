@@ -7,7 +7,6 @@ license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 authors = [{ name = "George Sakkis", email = "george.sakkis@gmail.com" }]
 requires-python = ">=3.12"
-dependencies = ["sortedcontainers>=2.0.5"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
