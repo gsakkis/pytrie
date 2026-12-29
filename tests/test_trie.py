@@ -70,7 +70,6 @@ def test_clear_removes_empty_key(trie):
     ],
 )
 @pytest.mark.parametrize("method", ["__iter__", "iterkeys", "itervalues", "iteritems"])
-@pytest.mark.xfail(strict=True, reason="mutation during iteration is not detected")
 def test_mutation_during_iteration(trie, key, method, mutate):
     it = getattr(trie, method)()
     next(it)
