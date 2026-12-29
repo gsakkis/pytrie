@@ -61,8 +61,7 @@ class NullType(Enum):
     NULL = "NULL"
 
 
-# Singleton sentinel - works with pickling, including pickles made when NULL was a
-# class: they reference it by name.
+# Singleton sentinel for nodes without a value.
 NULL = NullType.NULL
 
 
@@ -89,16 +88,6 @@ class Node[P: Hashable, V]:
         self.value = value
         self.children = self.ChildrenFactory()
 
-    def __len__(self) -> int:
-        """Return the number of keys in the subtree rooted at this node."""
-        n = 0
-        stack: list[Node[P, V]] = [self]
-        while stack:
-            node = stack.pop()
-            n += int(node.value is not NULL)
-            stack.extend(node.children.values())
-        return n
-
     def __repr__(self) -> str:
         value = "NULL" if self.value is NULL else repr(self.value)
         return f"({value}, {dict(self.children)!r})"
@@ -113,12 +102,6 @@ class Node[P: Hashable, V]:
                 clone.children[key] = clone_child
                 stack.append((orig_child, clone_child))
         return self_clone
-
-    def __getstate__(self) -> tuple[V | NullType, dict[P, Node[P, V]]]:
-        return self.value, self.children
-
-    def __setstate__(self, state: tuple[V | NullType, dict[P, Node[P, V]]]) -> None:
-        self.value, self.children = state
 
 
 class Trie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
@@ -459,14 +442,6 @@ class Trie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         del state["_root"], state["_version"], state["_len"]
         # see https://peps.python.org/pep-0307/#extended-reduce-api
         return self.__class__, (), state, None, self.iteritems()
-
-    def __setstate__(self, state: dict[str, object]) -> None:
-        self.__dict__.update(state)
-        # Missing when loading 0.4.0 pickles, which don't call __init__.
-        if not hasattr(self, "_version"):
-            self._version = 0
-        if not hasattr(self, "_len"):
-            self._len = len(self._root)
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}({dict(self.iteritems())!r})"
