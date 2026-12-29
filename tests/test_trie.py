@@ -184,7 +184,7 @@ recursive = pytest.mark.xfail(raises=RecursionError, strict=True)
 @pytest.mark.parametrize(
     "check",
     [
-        pytest.param(lambda t, _: len(t) == 1, id="len", marks=recursive),
+        pytest.param(lambda t, _: len(t) == 1, id="len"),
         pytest.param(lambda t, k: next(iter(t)) == k, id="iter"),
         pytest.param(lambda t, k: next(t.iterkeys()) == k, id="iterkeys"),
         pytest.param(lambda t, _: next(t.itervalues()) == 1, id="itervalues"),

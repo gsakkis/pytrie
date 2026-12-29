@@ -99,7 +99,13 @@ class Node(Generic[P, V]):
 
     def __len__(self) -> int:
         """Return the number of keys in the subtree rooted at this node."""
-        return int(self.value is not NULL) + sum(map(len, self.children.values()))
+        n = 0
+        stack: list[Node[P, V]] = [self]
+        while stack:
+            node = stack.pop()
+            n += int(node.value is not NULL)
+            stack.extend(node.children.values())
+        return n
 
     def __repr__(self) -> str:
         value = "NULL" if self.value is NULL else repr(self.value)
