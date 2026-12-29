@@ -61,6 +61,29 @@ def test_clear_removes_empty_key(trie):
     assert "" not in trie
 
 
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        pytest.param(lambda t, k: t.__setitem__(k("new"), 1), id="add"),
+        pytest.param(lambda t, k: t.__delitem__(k("be")), id="delete"),
+        pytest.param(lambda t, _: t.clear(), id="clear"),
+    ],
+)
+@pytest.mark.parametrize("method", ["__iter__", "iterkeys", "itervalues", "iteritems"])
+def test_mutation_during_iteration(trie, key, method, mutate):
+    it = getattr(trie, method)()
+    next(it)
+    mutate(trie, key)
+    with pytest.raises(RuntimeError):
+        next(it)
+
+
+def test_change_values_during_iteration(trie):
+    for k in trie:
+        trie[k] = 0
+    assert set(trie.values()) == {0}
+
+
 def test_longest_prefix(trie, key):
     assert trie.longest_prefix("antonym") == key("ant")
     assert trie.longest_prefix("are") == key("are")

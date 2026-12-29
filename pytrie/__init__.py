@@ -157,6 +157,8 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
         Parameters are the same with ``dict()``.
         """
         self._root = self.NodeFactory()
+        # Incremented when a key is added/removed so that iterators can detect changes
+        self._version = 0
         self.update(other, **kwargs)
 
     @classmethod
@@ -354,11 +356,14 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
             if node is None:
                 node = self.NodeFactory()
 
+        version = self._version
         stack = [node]
         while stack:
             node = stack.pop()
             if node.value is not NULL:
                 yield node.value
+                if self._version != version:
+                    raise RuntimeError("trie keys changed during iteration")
             stack.extend(reversed(node.children.values()))
 
     def iteritems(self, prefix: Iterable[P] | None = None) -> Iterator[tuple[K, V]]:
@@ -377,11 +382,14 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
                 break
 
         key_factory = self.KeyFactory
+        version = self._version
         stack = [(node, parts)]
         while stack:
             node, parts = stack.pop()
             if node.value is not NULL:
                 yield key_factory(parts), node.value
+                if self._version != version:
+                    raise RuntimeError("trie keys changed during iteration")
             for part, child in reversed(node.children.items()):
                 stack.append((child, [*parts, part]))
 
@@ -416,6 +424,8 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
                 node = node.children.setdefault(part, factory())
             else:
                 node = next_node
+        if node.value is NULL:
+            self._version += 1
         node.value = value
 
     def __delitem__(self, key: K) -> None:
@@ -428,6 +438,7 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
                 break
         if node is None or node.value is NULL:
             raise KeyError
+        self._version += 1
         node.value = NULL
         while node.value is NULL and not node.children and nodes_parts:
             node, part = nodes_parts.pop()
@@ -435,6 +446,7 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
 
     @override
     def clear(self) -> None:
+        self._version += 1
         self._root.value = NULL
         self._root.children.clear()
 
@@ -452,9 +464,13 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
         self,
     ) -> tuple[type[Self], tuple[()], dict[str, object], None, Iterator[tuple[K, V]]]:
         state = self.__dict__.copy()
-        del state["_root"]
+        del state["_root"], state["_version"]
         # see https://peps.python.org/pep-0307/#extended-reduce-api
         return self.__class__, (), state, None, self.iteritems()
+
+    def __setstate__(self, state: dict[str, object]) -> None:
+        self._version = 0  # missing from 0.4.0 pickles
+        self.__dict__.update(state)
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}({dict(self.iteritems())!r})"
