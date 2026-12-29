@@ -33,60 +33,6 @@ def ordered(trie_cls):
     return lambda items: sorted(items, key=repr)
 
 
-def test_copy_module_does_not_share_nodes(trie):
-    clone = copy.copy(trie)
-    assert clone == trie
-    clone["zebra"] = 99
-    del clone["ant"]
-    assert "zebra" not in trie
-    assert "ant" in trie
-
-
-@pytest.mark.parametrize(
-    "missing",
-    [
-        "xyz",  # no node for the key
-        "al",  # node exists but has no value
-    ],
-)
-def test_missing_key(trie, missing):
-    with pytest.raises(KeyError, match=f"'{missing}'"):
-        trie[missing]
-    with pytest.raises(KeyError, match=f"'{missing}'"):
-        del trie[missing]
-    assert len(trie) == len(WORDS)
-
-
-def test_clear_removes_empty_key(trie):
-    trie[""] = None
-    trie.clear()
-    assert not trie
-    assert "" not in trie
-
-
-@pytest.mark.parametrize(
-    "mutate",
-    [
-        pytest.param(lambda t, k: t.__setitem__(k("new"), 1), id="add"),
-        pytest.param(lambda t, k: t.__delitem__(k("be")), id="delete"),
-        pytest.param(lambda t, _: t.clear(), id="clear"),
-    ],
-)
-@pytest.mark.parametrize("method", ["__iter__", "iterkeys", "itervalues", "iteritems"])
-def test_mutation_during_iteration(trie, key, method, mutate):
-    it = getattr(trie, method)()
-    next(it)
-    mutate(trie, key)
-    with pytest.raises(RuntimeError):
-        next(it)
-
-
-def test_change_values_during_iteration(trie):
-    for k in trie:
-        trie[k] = 0
-    assert set(trie.values()) == {0}
-
-
 def _join(parts, sep="-"):
     return sep.join(parts)
 

@@ -6,6 +6,7 @@ Essentially replaced non-iterable hardcoded keys with string keys,
 plus a few more extra tests.
 """
 
+import copy
 from collections import UserDict
 
 import pytest
@@ -44,12 +45,50 @@ class TestMappingTrie(mapping_tests.TestMappingProtocol):
         # Non-iterable keys can't be in a trie
         d = self._full_mapping(self.reference)
         for key in (None, 0, 1.5):
-            assert key not in d
+            with self.subTest(key=key):
+                assert key not in d
+
+    def test_missing_key(self):
+        d = self._full_mapping(self.reference)
+        # "xyz" has no node
+        # "key" is a prefix of the stored keys: it has a node but no value
+        for missing in ["xyz", "key"]:
+            for method in [d.__getitem__, d.__delitem__]:
+                with (
+                    self.subTest(missing=missing, method=method.__name__),
+                    pytest.raises(KeyError, match=f"'{missing}'"),
+                ):
+                    method(missing)
+        assert d == self.reference
+
+    def test_change_values_during_iteration(self):
+        d = self._full_mapping(self.reference)
+        for k in d:
+            d[k] = 0
+        assert set(d.values()) == {0}
+
+    def test_mutation_during_iteration(self):
+        mutations = {
+            "add": lambda d: d.__setitem__("new", 1),
+            "delete": lambda d: d.__delitem__(next(iter(self.inmapping))),
+            "clear": lambda d: d.clear(),
+        }
+        for method in ["__iter__", "iterkeys", "itervalues", "iteritems"]:
+            for name, mutate in mutations.items():
+                with self.subTest(method=method, mutation=name):
+                    d = self._full_mapping(self.reference)
+                    it = getattr(d, method)()
+                    next(it)
+                    mutate(d)
+                    with pytest.raises(RuntimeError):
+                        next(it)
 
     def test_clear(self):
         d = self._full_mapping(self.reference)
+        d[""] = None  # the empty key's value is stored on the root node
         d.clear()
         assert d == {}
+        assert "" not in d
         with pytest.raises(TypeError):
             d.clear(None)
 
@@ -166,22 +205,24 @@ class TestMappingTrie(mapping_tests.TestMappingProtocol):
             BadDict2.fromkeys([1])
 
     def test_copy(self):
-        d = self._full_mapping({"1": 1, "2": 2, "3": 3, "": []})
+        copiers = {"copy()": lambda m: m.copy(), "copy.copy": copy.copy}
+        for name, copier in copiers.items():
+            with self.subTest(copier=name):
+                d = self._full_mapping({"1": 1, "2": 2, "3": 3, "": []})
 
-        d2 = d.copy()
-        assert d2 == d
+                d2 = copier(d)
+                assert d2 == d
 
-        d[""].append("x")
-        assert d2[""] == ["x"]
+                # Shallow copy: values are shared
+                d[""].append("x")
+                assert d2[""] == ["x"]
 
-        d["4"] = 4
-        assert d2 != d
-
-        d2["4"] = 4
-        assert d2 == d
-
-        d2["5"] = 5
-        assert d2 != d
+                # Keys are not: adding or deleting in one doesn't affect the other
+                d["4"] = 4
+                del d2["1"]
+                d2["5"] = 5
+                assert d == {"1": 1, "2": 2, "3": 3, "": ["x"], "4": 4}
+                assert d2 == {"2": 2, "3": 3, "": ["x"], "5": 5}
 
         d = self._empty_mapping()
         assert d.copy() == d
