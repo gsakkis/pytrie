@@ -417,11 +417,10 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
         node = self._root
         factory = self.NodeFactory
         for part in key:
-            next_node = node.children.get(part)
-            if next_node is None:
-                node = node.children.setdefault(part, factory())
-            else:
-                node = next_node
+            child = node.children.get(part)
+            if child is None:
+                child = node.children.setdefault(part, factory())
+            node = child
         if node.value is NULL:
             self._version += 1
             self._len += 1
@@ -496,6 +495,8 @@ class StringTrie(Trie[str, str, V]):
 
 
 class _SortedNode(Node[P, V]):
+    __slots__ = ()
+
     ChildrenFactory = sortedcontainers.SortedDict
 
 
