@@ -17,9 +17,11 @@ Reference documentation
 
 Classes
 ~~~~~~~
-.. autoclass:: Trie
+.. autoclass:: BaseTrie
     :show-inheritance:
     :members: __init__, fromkeys, key_factory
+.. autoclass:: Trie
+    :show-inheritance:
 .. autoclass:: StringTrie
     :show-inheritance:
 .. autoclass:: SortedTrie
@@ -31,12 +33,12 @@ Trie methods
 ~~~~~~~~~~~~
 The following methods are specific to tries; they are not part of the mapping API.
 
-.. automethod:: Trie.longest_prefix(key[, default])
-.. automethod:: Trie.longest_prefix_value(key[, default])
-.. automethod:: Trie.longest_prefix_item(key[, default])
-.. automethod:: Trie.iter_prefixes
-.. automethod:: Trie.iter_prefix_values
-.. automethod:: Trie.iter_prefix_items
+.. automethod:: BaseTrie.longest_prefix(key[, default])
+.. automethod:: BaseTrie.longest_prefix_value(key[, default])
+.. automethod:: BaseTrie.longest_prefix_item(key[, default])
+.. automethod:: BaseTrie.iter_prefixes
+.. automethod:: BaseTrie.iter_prefix_values
+.. automethod:: BaseTrie.iter_prefix_items
 
 Extended mapping API methods
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -44,26 +46,26 @@ The following methods extend the respective mapping API methods with an optional
 ``prefix`` parameter. If not ``None``, only keys (or associated values/items)
 that start with ``prefix`` are returned.
 
-.. automethod:: Trie.keys
-.. automethod:: Trie.values
-.. automethod:: Trie.items
-.. automethod:: Trie.iterkeys
-.. automethod:: Trie.itervalues
-.. automethod:: Trie.iteritems
+.. automethod:: BaseTrie.keys
+.. automethod:: BaseTrie.values
+.. automethod:: BaseTrie.items
+.. automethod:: BaseTrie.iterkeys
+.. automethod:: BaseTrie.itervalues
+.. automethod:: BaseTrie.iteritems
 
 Original mapping API methods
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 The following methods have the standard mapping signature and semantics.
 
-.. automethod:: Trie.__len__
-.. automethod:: Trie.__iter__
-.. automethod:: Trie.__contains__
-.. automethod:: Trie.__getitem__
-.. automethod:: Trie.__setitem__
-.. automethod:: Trie.__delitem__
-.. automethod:: Trie.__repr__
-.. automethod:: Trie.clear
-.. automethod:: Trie.copy
+.. automethod:: BaseTrie.__len__
+.. automethod:: BaseTrie.__iter__
+.. automethod:: BaseTrie.__contains__
+.. automethod:: BaseTrie.__getitem__
+.. automethod:: BaseTrie.__setitem__
+.. automethod:: BaseTrie.__delitem__
+.. automethod:: BaseTrie.__repr__
+.. automethod:: BaseTrie.clear
+.. automethod:: BaseTrie.copy
 
 Indices and tables
 ==================

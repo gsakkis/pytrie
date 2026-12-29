@@ -44,7 +44,7 @@ KeyError: 'alsa'
 
 from __future__ import annotations
 
-__all__ = ["SortedStringTrie", "SortedTrie", "StringTrie", "Trie"]
+__all__ = ["BaseTrie", "SortedStringTrie", "SortedTrie", "StringTrie", "Trie"]
 
 from collections.abc import Callable, Hashable, Iterable, Iterator, MutableMapping
 from copy import copy
@@ -93,15 +93,16 @@ class _Node[P: Hashable, V]:
         return self_clone
 
 
-class Trie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
-    """Base trie class.
+class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
+    """Base trie class, generic in the key part, key and value types.
 
+    Subclasses set :attr:`key_factory`; subclass it directly for a custom key type.
     As with regular dicts, keys are not necessarily returned sorted. Use
-    :class:`SortedTrie` if sorting is required.
+    :class:`SortedTrie` or :class:`SortedStringTrie` if sorting is required.
     """
 
     #: Callable for forming a key from its parts.
-    key_factory: Callable[[list[P]], K] = tuple  # pyrefly: ignore[bad-assignment]
+    key_factory: Callable[[list[P]], K]
 
     def __init__(
         self,
@@ -445,27 +446,34 @@ class Trie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         return node
 
 
-class StringTrie[V](Trie[str, str, V]):
-    """A more appropriate for string keys :class:`Trie`."""
+class Trie[P: Hashable, V](BaseTrie[P, tuple[P, ...], V]):
+    """A trie whose keys are tuples of their parts."""
+
+    key_factory = tuple
+
+
+class StringTrie[V](BaseTrie[str, str, V]):
+    """A trie whose keys are strings."""
 
     key_factory = "".join
 
 
-class SortedTrie[P: Hashable, K: Iterable[Any], V](Trie[P, K, V]):
-    """
-    A :class:`Trie` that returns its keys (and associated values/items) sorted.
-    """
+class _Sorted:
+    """Mixin for tries that return their keys (and values/items) sorted."""
 
     @staticmethod
-    @override
-    def _children(node: _Node[P, V]) -> dict[P, _Node[P, V]]:
+    def _children[P: Hashable, V](node: _Node[P, V]) -> dict[P, _Node[P, V]]:
         children = node.children
         if len(children) <= 1:  # most nodes: nothing to sort
             return children
         return dict(sorted(children.items(), key=itemgetter(0)))
 
 
-class SortedStringTrie[V](SortedTrie[str, str, V], StringTrie[V]):
+class SortedTrie[P: Hashable, V](_Sorted, Trie[P, V]):
+    """A :class:`Trie` that returns its keys (and associated values/items) sorted."""
+
+
+class SortedStringTrie[V](_Sorted, StringTrie[V]):
     """
-    A :class:`Trie` that is both a :class:`StringTrie` and a :class:`SortedTrie`
+    A :class:`StringTrie` that returns its keys (and associated values/items) sorted.
     """

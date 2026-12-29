@@ -27,7 +27,7 @@ def key(trie_cls):
 @pytest.fixture
 def ordered(trie_cls):
     """Normalize a list for comparison: unsorted tries iterate in insertion order."""
-    if issubclass(trie_cls, SortedTrie):
+    if trie_cls in (SortedTrie, SortedStringTrie):
         return list
     return lambda items: sorted(items, key=repr)
 
