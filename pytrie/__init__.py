@@ -112,11 +112,15 @@ class Node(Generic[P, V]):
         return f"({value}, {dict(self.children)!r})"
 
     def __copy__(self) -> Self:
-        clone = self.__class__(self.value)
-        clone_children = clone.children
-        for key, child in self.children.items():
-            clone_children[key] = child.__copy__()
-        return clone
+        self_clone = self.__class__(self.value)
+        stack: list[tuple[Node[P, V], Node[P, V]]] = [(self, self_clone)]
+        while stack:
+            orig, clone = stack.pop()
+            for key, orig_child in orig.children.items():
+                clone_child = orig_child.__class__(orig_child.value)
+                clone.children[key] = clone_child
+                stack.append((orig_child, clone_child))
+        return self_clone
 
     def __getstate__(self) -> tuple[V | NullType, dict[P, Node[P, V]]]:
         return self.value, self.children

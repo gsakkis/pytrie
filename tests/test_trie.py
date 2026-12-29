@@ -195,7 +195,7 @@ recursive = pytest.mark.xfail(raises=RecursionError, strict=True)
         pytest.param(lambda t, k: t.popitem() == (k, 1), id="popitem"),
         pytest.param(lambda t, k: t == {k: 1}, id="eq"),
         pytest.param(lambda t, k: repr({k: 1}) in repr(t), id="repr"),
-        pytest.param(lambda t, k: t.copy()[k] == 1, id="copy", marks=recursive),
+        pytest.param(lambda t, k: t.copy()[k] == 1, id="copy"),
         pytest.param(
             lambda t, k: copy.deepcopy(t)[k] == 1, id="deepcopy", marks=recursive
         ),
