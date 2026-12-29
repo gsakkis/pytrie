@@ -49,17 +49,12 @@ __all__ = ["Node", "SortedStringTrie", "SortedTrie", "StringTrie", "Trie"]
 from collections.abc import Callable, Hashable, Iterable, Iterator, MutableMapping
 from copy import copy
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Generic, TypeVar, overload
+from typing import TYPE_CHECKING, Any, Self, overload, override
 
 import sortedcontainers
 
 if TYPE_CHECKING:
     from _typeshed import SupportsKeysAndGetItem
-    from typing_extensions import Self, override
-else:
-    # No-op at runtime, so typing_extensions is not a runtime dependency.
-    def override(method: object) -> object:
-        return method
 
 
 class NullType(Enum):
@@ -70,11 +65,8 @@ class NullType(Enum):
 # class: they reference it by name.
 NULL = NullType.NULL
 
-P = TypeVar("P", bound=Hashable)  # key part
-V = TypeVar("V")  # value
 
-
-class Node(Generic[P, V]):
+class Node[P: Hashable, V]:
     """Trie node class.
 
     Subclasses may extend it to replace :attr:`ChildrenFactory` with a different
@@ -129,11 +121,7 @@ class Node(Generic[P, V]):
         self.value, self.children = state
 
 
-K = TypeVar("K", bound=Iterable[Any])  # key
-T = TypeVar("T")  # default
-
-
-class Trie(MutableMapping[K, V], Generic[P, K, V]):
+class Trie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
     """Base trie class.
 
     As with regular dicts, keys are not necessarily returned sorted. Use
@@ -180,8 +168,10 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
     @overload
     def longest_prefix(self, key: Iterable[P]) -> K: ...
     @overload
-    def longest_prefix(self, key: Iterable[P], default: T) -> K | T: ...
-    def longest_prefix(self, key: Iterable[P], default: T | NullType = NULL) -> K | T:
+    def longest_prefix[T](self, key: Iterable[P], default: T) -> K | T: ...
+    def longest_prefix[T](
+        self, key: Iterable[P], default: T | NullType = NULL
+    ) -> K | T:
         """Return the longest key in this trie that is a prefix of ``key``.
 
         If the trie doesn't contain any prefix of ``key``:
@@ -198,8 +188,8 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
     @overload
     def longest_prefix_value(self, key: Iterable[P]) -> V: ...
     @overload
-    def longest_prefix_value(self, key: Iterable[P], default: T) -> V | T: ...
-    def longest_prefix_value(
+    def longest_prefix_value[T](self, key: Iterable[P], default: T) -> V | T: ...
+    def longest_prefix_value[T](
         self, key: Iterable[P], default: T | NullType = NULL
     ) -> V | T:
         """Return the value associated with the longest key in this trie that is
@@ -228,8 +218,10 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
     @overload
     def longest_prefix_item(self, key: Iterable[P]) -> tuple[K, V]: ...
     @overload
-    def longest_prefix_item(self, key: Iterable[P], default: T) -> tuple[K, V] | T: ...
-    def longest_prefix_item(
+    def longest_prefix_item[T](
+        self, key: Iterable[P], default: T
+    ) -> tuple[K, V] | T: ...
+    def longest_prefix_item[T](
         self, key: Iterable[P], default: T | NullType = NULL
     ) -> tuple[K, V] | T:
         """Return the item (``(key,value)`` tuple) associated with the longest
@@ -488,19 +480,19 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
         return node
 
 
-class StringTrie(Trie[str, str, V]):
+class StringTrie[V](Trie[str, str, V]):
     """A more appropriate for string keys :class:`Trie`."""
 
     KeyFactory = "".join
 
 
-class _SortedNode(Node[P, V]):
+class _SortedNode[P: Hashable, V](Node[P, V]):
     __slots__ = ()
 
     ChildrenFactory = sortedcontainers.SortedDict
 
 
-class SortedTrie(Trie[P, K, V]):
+class SortedTrie[P: Hashable, K: Iterable[Any], V](Trie[P, K, V]):
     """
     A :class:`Trie` that returns its keys (and associated values/items) sorted.
     """
@@ -508,7 +500,7 @@ class SortedTrie(Trie[P, K, V]):
     NodeFactory = _SortedNode
 
 
-class SortedStringTrie(SortedTrie[str, str, V], StringTrie[V]):
+class SortedStringTrie[V](SortedTrie[str, str, V], StringTrie[V]):
     """
     A :class:`Trie` that is both a :class:`StringTrie` and a :class:`SortedTrie`
     """
