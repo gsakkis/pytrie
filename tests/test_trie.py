@@ -189,14 +189,12 @@ recursive = pytest.mark.xfail(raises=RecursionError, strict=True)
         pytest.param(
             lambda t, k: next(t.iterkeys()) == k, id="iterkeys", marks=recursive
         ),
-        pytest.param(
-            lambda t, _: next(t.itervalues()) == 1, id="itervalues", marks=recursive
-        ),
+        pytest.param(lambda t, _: next(t.itervalues()) == 1, id="itervalues"),
         pytest.param(
             lambda t, k: next(t.iteritems()) == (k, 1), id="iteritems", marks=recursive
         ),
         pytest.param(lambda t, k: t.keys() == [k], id="keys", marks=recursive),
-        pytest.param(lambda t, _: t.values() == [1], id="values", marks=recursive),
+        pytest.param(lambda t, _: t.values() == [1], id="values"),
         pytest.param(lambda t, k: t.items() == [(k, 1)], id="items", marks=recursive),
         pytest.param(lambda t, k: t.popitem() == (k, 1), id="popitem", marks=recursive),
         pytest.param(lambda t, k: t == {k: 1}, id="eq", marks=recursive),

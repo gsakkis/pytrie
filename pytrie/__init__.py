@@ -337,20 +337,19 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
         :param prefix: If not None, yield only the values associated with keys
             prefixed by ``prefix``.
         """
+        if prefix is None:
+            node = self._root
+        else:
+            node = self._find(prefix)
+            if node is None:
+                node = self.NodeFactory()
 
-        def generator(node: Node[P, V]) -> Iterator[V]:
+        stack = [node]
+        while stack:
+            node = stack.pop()
             if node.value is not NULL:
                 yield node.value
-            for child in node.children.values():
-                yield from generator(child)
-
-        if prefix is None:
-            root = self._root
-        else:
-            root = self._find(prefix)
-            if root is None:
-                root = self.NodeFactory()
-        return generator(root)
+            stack.extend(reversed(node.children.values()))
 
     def iteritems(self, prefix: Iterable[P] | None = None) -> Iterator[tuple[K, V]]:
         """Return an iterator over this trie's items (``(key,value)`` tuples).
