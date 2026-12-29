@@ -54,6 +54,13 @@ def test_delitem_missing(trie, missing):
     assert len(trie) == len(WORDS)
 
 
+def test_clear_removes_empty_key(trie):
+    trie[""] = None
+    trie.clear()
+    assert not trie
+    assert "" not in trie
+
+
 def test_longest_prefix(trie, key):
     assert trie.longest_prefix("antonym") == key("ant")
     assert trie.longest_prefix("are") == key("are")
