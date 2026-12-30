@@ -391,6 +391,24 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
     def __iter__(self) -> Iterator[K]:
         return self.iterkeys()
 
+    def __reversed__(self) -> Iterator[K]:
+        # The reverse of the depth-first order: a node's key comes after the keys
+        # of its children, which come in reverse order
+        key_factory = type(self).key_factory
+        version = self._version
+        stack: list[tuple[_Node[P, V] | None, list[P]]] = [(self._root, [])]
+        while stack:
+            node, parts = stack.pop()
+            if node is None:
+                yield key_factory(parts)
+                if self._version != version:
+                    raise RuntimeError("trie keys changed during iteration")
+            else:
+                if node.value is not NULL:
+                    stack.append((None, parts))  # yield this key after the children
+                for part, child in self._children(node).items():
+                    stack.append((child, [*parts, part]))
+
     @override
     def __contains__(self, key: object) -> bool:
         if not isinstance(key, Iterable):

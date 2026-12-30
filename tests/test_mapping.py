@@ -61,6 +61,11 @@ class TestMappingTrie(mapping_tests.TestMappingProtocol):
                     method(missing)
         assert d == self.reference
 
+    def test_reversed(self):
+        d = self._full_mapping(self.reference)
+        d[""] = "!"  # the root's key comes last
+        assert list(reversed(d)) == list(d)[::-1]
+
     def test_change_values_during_iteration(self):
         d = self._full_mapping(self.reference)
         for k in d:
@@ -73,7 +78,7 @@ class TestMappingTrie(mapping_tests.TestMappingProtocol):
             "delete": lambda d: d.__delitem__(next(iter(self.inmapping))),
             "clear": lambda d: d.clear(),
         }
-        for method in ["__iter__", "iterkeys", "itervalues", "iteritems"]:
+        for method in "__iter__", "__reversed__", "iterkeys", "itervalues", "iteritems":
             for name, mutate in mutations.items():
                 with self.subTest(method=method, mutation=name):
                     d = self._full_mapping(self.reference)
