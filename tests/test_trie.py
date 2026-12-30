@@ -119,29 +119,43 @@ def test_iter_prefix_items(trie, key):
 
 
 def test_keys_wprefix(trie, key, ordered):
-    expected = [key(k) for k in ["all", "allot", "alloy", "aloe"]]
-    assert ordered(trie.keys("al")) == ordered(expected)
-    assert trie.keys("are") == [key("are")]
-    assert trie.keys("ann") == []
+    keys = trie.keys("allo")
+    assert ordered(keys) == ordered([key("allot"), key("alloy")])
+    assert len(keys) == 2
+    assert key("allot") in keys
+    assert key("all") not in keys
+    assert 1 not in keys
+    assert list(trie.keys("are")) == [key("are")]
+    assert list(trie.keys("ann")) == []
 
 
 def test_values_wprefix(trie, ordered):
-    assert ordered(trie.values("al")) == ordered([2, 3, 4, 5])
-    assert trie.values("are") == [6]
-    assert trie.values("ann") == []
+    values = trie.values("allo")
+    assert ordered(values) == ordered([3, 4])
+    assert len(values) == 2
+    assert 3 in values
+    assert 2 not in values
+    assert list(trie.values("are")) == [6]
+    assert list(trie.values("ann")) == []
 
 
 def test_items_wprefix(trie, key, ordered):
-    expected = [(key("all"), 2), (key("allot"), 3), (key("alloy"), 4), (key("aloe"), 5)]
-    assert ordered(trie.items("al")) == ordered(expected)
-    assert trie.items("are") == [(key("are"), 6)]
-    assert trie.items("ann") == []
+    items = trie.items("allo")
+    assert ordered(items) == ordered([(key("allot"), 3), (key("alloy"), 4)])
+    assert len(items) == 2
+    assert (key("allot"), 3) in items
+    assert (key("allot"), 0) not in items
+    assert (key("all"), 2) not in items
+    assert (key("allox"), 4) not in items
+    assert 1 not in items
+    assert list(trie.items("are")) == [(key("are"), 6)]
+    assert list(trie.items("ann")) == []
 
 
 @pytest.mark.parametrize("prefix", ["al", "are", "ann"])
 def test_consistency_wprefix(trie, prefix):
     items = list(zip(trie.keys(prefix), trie.values(prefix), strict=True))
-    assert trie.items(prefix) == items
+    assert list(trie.items(prefix)) == items
 
 
 def test_empty_string(trie, key, ordered):
@@ -185,9 +199,9 @@ def test_repr(trie, trie_cls):
         pytest.param(lambda t, k: next(t.iterkeys()) == k, id="iterkeys"),
         pytest.param(lambda t, _: next(t.itervalues()) == 1, id="itervalues"),
         pytest.param(lambda t, k: next(t.iteritems()) == (k, 1), id="iteritems"),
-        pytest.param(lambda t, k: t.keys() == [k], id="keys"),
-        pytest.param(lambda t, _: t.values() == [1], id="values"),
-        pytest.param(lambda t, k: t.items() == [(k, 1)], id="items"),
+        pytest.param(lambda t, k: list(t.keys()) == [k], id="keys"),
+        pytest.param(lambda t, _: list(t.values()) == [1], id="values"),
+        pytest.param(lambda t, k: list(t.items()) == [(k, 1)], id="items"),
         pytest.param(lambda t, k: t.popitem() == (k, 1), id="popitem"),
         pytest.param(lambda t, k: t == {k: 1}, id="eq"),
         pytest.param(lambda t, k: repr({k: 1}) in repr(t), id="repr"),

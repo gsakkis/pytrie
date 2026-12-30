@@ -30,15 +30,15 @@ class TestMappingTrie(mapping_tests.TestMappingProtocol):
 
     def test_values(self):
         d = self._empty_mapping()
-        assert d.values() == []
+        assert list(d.values()) == []
         d = self._full_mapping({"1": 2})
-        assert d.values() == [2]
+        assert list(d.values()) == [2]
 
     def test_items(self):
         d = self._empty_mapping()
-        assert d.items() == []
+        assert list(d.items()) == []
         d = self._full_mapping({"1": 2})
-        assert d.items() == [("1", 2)]
+        assert list(d.items()) == [("1", 2)]
 
     def test_contains(self):
         super().test_contains()

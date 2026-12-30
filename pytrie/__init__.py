@@ -21,9 +21,9 @@ Usage
 SortedStringTrie({'all': 2, 'allot': 3, 'alloy': 4, 'aloe': 5,
                   'an': 0, 'ant': 1, 'are': 6, 'be': 7})
 >>> t.keys(prefix='al')
-['all', 'allot', 'alloy', 'aloe']
+TrieKeysView(['all', 'allot', 'alloy', 'aloe'])
 >>> t.items(prefix='an')
-[('an', 0), ('ant', 1)]
+TrieItemsView([('an', 0), ('ant', 1)])
 >>> t.longest_prefix('antonym')
 'ant'
 >>> t.longest_prefix_item('allstar')
@@ -46,16 +46,21 @@ from __future__ import annotations
 
 __all__ = ["BaseTrie", "SortedStringTrie", "SortedTrie", "StringTrie", "Trie"]
 
+import copy
+import itertools as it
+import operator as op
 from collections.abc import (
     Callable,
     Hashable,
+    ItemsView,
     Iterable,
     Iterator,
+    KeysView,
     Mapping,
+    MappingView,
     MutableMapping,
+    ValuesView,
 )
-from copy import copy
-from operator import itemgetter
 from typing import TYPE_CHECKING, Any, ClassVar, Self, overload, override
 
 from typing_extensions import sentinel
@@ -95,6 +100,101 @@ class _Node[P: Hashable, V]:
                 clone.children[key] = clone_child
                 stack.append((orig_child, clone_child))
         return self_clone
+
+
+class TrieMappingView[P: Hashable, K: Iterable[Any], V, T](MappingView, Iterable[T]):
+    """Base of the live views of the items whose keys start with a prefix."""
+
+    __slots__ = ("_prefix",)
+    _mapping: BaseTrie[P, K, V]
+
+    def __init__(self, trie: BaseTrie[P, K, V], prefix: Iterable[P] | None) -> None:
+        super().__init__(trie)
+        self._prefix = tuple(prefix or ())
+
+    @override
+    def __len__(self) -> int:
+        if not self._prefix:
+            return len(self._mapping)
+
+        # Count the values under the prefix node directly: unlike iteration, this
+        # needs no keys, no sorting and no change detection
+        count = 0
+        node = self._mapping._find(self._prefix)  # noqa: SLF001
+        if node is not None:
+            stack = [node]
+            while stack:
+                node = stack.pop()
+                if node.value is not NULL:
+                    count += 1
+                stack.extend(node.children.values())
+        return count
+
+    @override
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({list(self)!r})"
+
+    def _has_prefix(self, key: object) -> bool:
+        if not isinstance(key, Iterable):
+            return False
+        return tuple(it.islice(key, len(self._prefix))) == self._prefix
+
+
+class TrieKeysView[P: Hashable, K: Iterable[Any], V](
+    TrieMappingView[P, K, V, K], KeysView[K]
+):
+    """A live view of a trie's keys that start with a prefix."""
+
+    __slots__ = ()
+
+    @override
+    def __iter__(self) -> Iterator[K]:
+        return self._mapping.iterkeys(self._prefix)
+
+    @override
+    def __contains__(self, key: object) -> bool:
+        return self._has_prefix(key) and key in self._mapping
+
+
+class TrieValuesView[P: Hashable, K: Iterable[Any], V](
+    TrieMappingView[P, K, V, V], ValuesView[V]
+):
+    """A live view of a trie's values whose keys start with a prefix."""
+
+    __slots__ = ()
+
+    @override
+    def __iter__(self) -> Iterator[V]:
+        return self._mapping.itervalues(self._prefix)
+
+    @override
+    def __contains__(self, value: object) -> bool:
+        return any(v is value or v == value for v in self)
+
+
+class TrieItemsView[P: Hashable, K: Iterable[Any], V](
+    TrieMappingView[P, K, V, tuple[K, V]], ItemsView[K, V]
+):
+    """A live view of a trie's items whose keys start with a prefix."""
+
+    __slots__ = ()
+
+    @override
+    def __iter__(self) -> Iterator[tuple[K, V]]:
+        return self._mapping.iteritems(self._prefix)
+
+    @override
+    def __contains__(self, item: object) -> bool:
+        if not isinstance(item, tuple) or len(item) != 2:  # noqa: PLR2004
+            return False
+        key, value = item
+        if not self._has_prefix(key):
+            return False
+        try:
+            trie_value = self._mapping[key]
+        except KeyError:
+            return False
+        return trie_value is value or trie_value == value
 
 
 class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
@@ -281,30 +381,30 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
     # ----- extended mapping API methods ----------------------------------------
 
     @override
-    def keys(self, prefix: Iterable[P] | None = None) -> list[K]:  # pyrefly: ignore[bad-override]
-        """Return a list of this trie's keys.
+    def keys(self, prefix: Iterable[P] | None = None) -> TrieKeysView[P, K, V]:
+        """Return a live view of this trie's keys.
 
-        :param prefix: If not None, return only the keys prefixed by ``prefix``.
+        :param prefix: If not None, include only the keys prefixed by ``prefix``.
         """
-        return list(self.iterkeys(prefix))
+        return TrieKeysView(self, prefix)
 
     @override
-    def values(self, prefix: Iterable[P] | None = None) -> list[V]:  # pyrefly: ignore[bad-override]
-        """Return a list of this trie's values.
+    def values(self, prefix: Iterable[P] | None = None) -> TrieValuesView[P, K, V]:
+        """Return a live view of this trie's values.
 
-        :param prefix: If not None, return only the values associated with keys
+        :param prefix: If not None, include only the values associated with keys
             prefixed by ``prefix``.
         """
-        return list(self.itervalues(prefix))
+        return TrieValuesView(self, prefix)
 
     @override
-    def items(self, prefix: Iterable[P] | None = None) -> list[tuple[K, V]]:  # pyrefly: ignore[bad-override]
-        """Return a list of this trie's items (``(key,value)`` tuples).
+    def items(self, prefix: Iterable[P] | None = None) -> TrieItemsView[P, K, V]:
+        """Return a live view of this trie's items (``(key,value)`` tuples).
 
-        :param prefix: If not None, return only the items associated with keys
+        :param prefix: If not None, include only the items associated with keys
             prefixed by ``prefix``.
         """
-        return list(self.iteritems(prefix))
+        return TrieItemsView(self, prefix)
 
     def iterkeys(self, prefix: Iterable[P] | None = None) -> Iterator[K]:
         """Return an iterator over this trie's keys.
@@ -462,7 +562,7 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         cls = self.__class__
         clone = cls.__new__(cls)
         clone.__dict__.update(self.__dict__)
-        clone._root = copy(self._root)  # noqa: SLF001
+        clone._root = copy.copy(self._root)  # noqa: SLF001
         return clone
 
     def __or__(self, other: Mapping[K, V]) -> Self:
@@ -533,7 +633,7 @@ class _Sorted:
         children = node.children
         if len(children) <= 1:  # most nodes: nothing to sort
             return children
-        return dict(sorted(children.items(), key=itemgetter(0)))
+        return dict(sorted(children.items(), key=op.itemgetter(0)))
 
 
 class SortedTrie[P: Hashable, V](_Sorted, Trie[P, V]):
