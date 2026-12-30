@@ -11,7 +11,7 @@ common special case, finding the longest-prefix item is also supported.
 Algorithmically, tries are more efficient than binary search trees (BSTs) both
 in lookup time and memory when they contain many keys sharing relatively few
 prefixes. Unlike hash tables, trie keys don't need to be hashable. In the
-current implementation, a key can be any finite iterable with hashable elements.
+current implementation, a key can be any sequence with hashable elements.
 
 Usage
 -----
@@ -59,6 +59,7 @@ from collections.abc import (
     Mapping,
     MappingView,
     MutableMapping,
+    Sequence,
     ValuesView,
 )
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self, overload, override
@@ -102,13 +103,13 @@ class _Node[P: Hashable, V]:
         return self_clone
 
 
-class TrieMappingView[P: Hashable, K: Iterable[Any], V, T](MappingView, Iterable[T]):
+class TrieMappingView[P: Hashable, K: Sequence[Any], V, T](MappingView, Iterable[T]):
     """Base of the live views of the items whose keys start with a prefix."""
 
     __slots__ = ("_prefix",)
     _mapping: BaseTrie[P, K, V]
 
-    def __init__(self, trie: BaseTrie[P, K, V], prefix: Iterable[P] | None) -> None:
+    def __init__(self, trie: BaseTrie[P, K, V], prefix: K | None) -> None:
         super().__init__(trie)
         self._prefix = tuple(prefix or ())
 
@@ -145,7 +146,7 @@ class TrieMappingView[P: Hashable, K: Iterable[Any], V, T](MappingView, Iterable
     def _walk(self, what: Literal["values"]) -> Iterator[V]: ...
     @overload
     def _walk(self, what: Literal["items"]) -> Iterator[tuple[K, V]]: ...
-    def _walk(self, what: Literal["keys", "values", "items"]) -> Iterator[Any]:
+    def _walk(self, what: Literal["keys", "values", "items"]) -> Iterator[object]:
         """Yield the keys, values or items under the prefix, depth first."""
         node = self._find_node()
         if node is None:
@@ -177,7 +178,7 @@ class TrieMappingView[P: Hashable, K: Iterable[Any], V, T](MappingView, Iterable
         return self._mapping._find_node(self._prefix)  # noqa: SLF001
 
 
-class TrieKeysView[P: Hashable, K: Iterable[Any], V](
+class TrieKeysView[P: Hashable, K: Sequence[Any], V](
     TrieMappingView[P, K, V, K], KeysView[K]
 ):
     """A live view of a trie's keys that start with a prefix."""
@@ -193,7 +194,7 @@ class TrieKeysView[P: Hashable, K: Iterable[Any], V](
         return self._has_prefix(key) and key in self._mapping
 
 
-class TrieValuesView[P: Hashable, K: Iterable[Any], V](
+class TrieValuesView[P: Hashable, K: Sequence[Any], V](
     TrieMappingView[P, K, V, V], ValuesView[V]
 ):
     """A live view of a trie's values whose keys start with a prefix."""
@@ -209,7 +210,7 @@ class TrieValuesView[P: Hashable, K: Iterable[Any], V](
         return any(v is value or v == value for v in self)
 
 
-class TrieItemsView[P: Hashable, K: Iterable[Any], V](
+class TrieItemsView[P: Hashable, K: Sequence[Any], V](
     TrieMappingView[P, K, V, tuple[K, V]], ItemsView[K, V]
 ):
     """A live view of a trie's items whose keys start with a prefix."""
@@ -234,7 +235,10 @@ class TrieItemsView[P: Hashable, K: Iterable[Any], V](
         return trie_value is value or trie_value == value
 
 
-class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
+type Mappable[K, V] = SupportsKeysAndGetItem[K, V] | Iterable[tuple[K, V]]
+
+
+class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
     """Base trie class, generic in the key part, key and value types.
 
     Subclasses set :attr:`key_factory`; subclass it directly for a custom key type.
@@ -246,12 +250,7 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
     #: plain function works without ``staticmethod``.
     key_factory: Callable[[list[P]], K]
 
-    def __init__(
-        self,
-        other: SupportsKeysAndGetItem[K, V] | Iterable[tuple[K, V]] = (),
-        /,
-        **kwargs: V,
-    ) -> None:
+    def __init__(self, other: Mappable[K, V] = (), /, **kwargs: V) -> None:
         """Create a new trie.
 
         Parameters are the same with ``dict()``.
@@ -284,10 +283,10 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
     # ----- trie-specific methods -----------------------------------------------
 
     @overload
-    def longest_prefix(self, key: Iterable[P]) -> K: ...
+    def longest_prefix(self, key: K) -> K: ...
     @overload
-    def longest_prefix[T](self, key: Iterable[P], default: T) -> K | T: ...
-    def longest_prefix[T](self, key: Iterable[P], default: T | NULL = NULL) -> K | T:
+    def longest_prefix[T](self, key: K, default: T) -> K | T: ...
+    def longest_prefix[T](self, key: K, default: T | NULL = NULL) -> K | T:
         """Return the longest key in this trie that is a prefix of ``key``.
 
         If the trie doesn't contain any prefix of ``key``:
@@ -302,12 +301,10 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
             raise
 
     @overload
-    def longest_prefix_value(self, key: Iterable[P]) -> V: ...
+    def longest_prefix_value(self, key: K) -> V: ...
     @overload
-    def longest_prefix_value[T](self, key: Iterable[P], default: T) -> V | T: ...
-    def longest_prefix_value[T](
-        self, key: Iterable[P], default: T | NULL = NULL
-    ) -> V | T:
+    def longest_prefix_value[T](self, key: K, default: T) -> V | T: ...
+    def longest_prefix_value[T](self, key: K, default: T | NULL = NULL) -> V | T:
         """Return the value associated with the longest key in this trie that is
         a prefix of ``key``.
 
@@ -331,13 +328,11 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         raise KeyError(key)
 
     @overload
-    def longest_prefix_item(self, key: Iterable[P]) -> tuple[K, V]: ...
+    def longest_prefix_item(self, key: K) -> tuple[K, V]: ...
     @overload
+    def longest_prefix_item[T](self, key: K, default: T) -> tuple[K, V] | T: ...
     def longest_prefix_item[T](
-        self, key: Iterable[P], default: T
-    ) -> tuple[K, V] | T: ...
-    def longest_prefix_item[T](
-        self, key: Iterable[P], default: T | NULL = NULL
+        self, key: K, default: T | NULL = NULL
     ) -> tuple[K, V] | T:
         """Return the item (``(key,value)`` tuple) associated with the longest
         key in this trie that is a prefix of ``key``.
@@ -366,7 +361,7 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
             return default
         raise KeyError(key)
 
-    def iter_prefixes(self, key: Iterable[P]) -> Iterator[K]:
+    def iter_prefixes(self, key: K) -> Iterator[K]:
         """
         Return an iterator over the keys of this trie that are prefixes of
         ``key``.
@@ -384,7 +379,7 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
             if node.value is not NULL:
                 yield key_factory(prefix)
 
-    def iter_prefix_values(self, key: Iterable[P]) -> Iterator[V]:
+    def iter_prefix_values(self, key: K) -> Iterator[V]:
         """Return an iterator over the values of this trie that are associated
         with keys that are prefixes of ``key``.
         """
@@ -398,7 +393,7 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
             if node.value is not NULL:
                 yield node.value
 
-    def iter_prefix_items(self, key: Iterable[P]) -> Iterator[tuple[K, V]]:
+    def iter_prefix_items(self, key: K) -> Iterator[tuple[K, V]]:
         """Return an iterator over the items (``(key,value)`` tuples) of this
         trie that are associated with keys that are prefixes of ``key``.
         """
@@ -418,7 +413,7 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
     # ----- extended mapping API methods ----------------------------------------
 
     @override
-    def keys(self, prefix: Iterable[P] | None = None) -> TrieKeysView[P, K, V]:
+    def keys(self, prefix: K | None = None) -> TrieKeysView[P, K, V]:
         """Return a live view of this trie's keys.
 
         :param prefix: If not None, include only the keys prefixed by ``prefix``.
@@ -426,7 +421,7 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         return TrieKeysView(self, prefix)
 
     @override
-    def values(self, prefix: Iterable[P] | None = None) -> TrieValuesView[P, K, V]:
+    def values(self, prefix: K | None = None) -> TrieValuesView[P, K, V]:
         """Return a live view of this trie's values.
 
         :param prefix: If not None, include only the values associated with keys
@@ -435,7 +430,7 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         return TrieValuesView(self, prefix)
 
     @override
-    def items(self, prefix: Iterable[P] | None = None) -> TrieItemsView[P, K, V]:
+    def items(self, prefix: K | None = None) -> TrieItemsView[P, K, V]:
         """Return a live view of this trie's items (``(key,value)`` tuples).
 
         :param prefix: If not None, include only the items associated with keys
@@ -559,9 +554,7 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         clone.update(self)
         return clone
 
-    def __ior__(
-        self, other: SupportsKeysAndGetItem[K, V] | Iterable[tuple[K, V]]
-    ) -> Self:
+    def __ior__(self, other: Mappable[K, V]) -> Self:
         self.update(other)
         return self
 
