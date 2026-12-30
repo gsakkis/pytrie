@@ -61,7 +61,7 @@ from collections.abc import (
     MutableMapping,
     ValuesView,
 )
-from typing import TYPE_CHECKING, Any, ClassVar, Self, overload, override
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self, overload, override
 
 from typing_extensions import sentinel
 
@@ -120,7 +120,7 @@ class TrieMappingView[P: Hashable, K: Iterable[Any], V, T](MappingView, Iterable
         # Count the values under the prefix node directly: unlike iteration, this
         # needs no keys, no sorting and no change detection
         count = 0
-        node = self._mapping._find(self._prefix)  # noqa: SLF001
+        node = self._find_node()
         if node is not None:
             stack = [node]
             while stack:
@@ -139,6 +139,43 @@ class TrieMappingView[P: Hashable, K: Iterable[Any], V, T](MappingView, Iterable
             return False
         return tuple(it.islice(key, len(self._prefix))) == self._prefix
 
+    @overload
+    def _walk(self, what: Literal["keys"]) -> Iterator[K]: ...
+    @overload
+    def _walk(self, what: Literal["values"]) -> Iterator[V]: ...
+    @overload
+    def _walk(self, what: Literal["items"]) -> Iterator[tuple[K, V]]: ...
+    def _walk(self, what: Literal["keys", "values", "items"]) -> Iterator[Any]:
+        """Yield the keys, values or items under the prefix, depth first."""
+        node = self._find_node()
+        if node is None:
+            return
+
+        trie = self._mapping
+        key_factory = type(trie).key_factory  # pyrefly: ignore[missing-attribute]
+        initial_version, get_children = trie._version, trie._children  # noqa: SLF001
+        # Parts are only needed to build the keys
+        with_parts = what != "values"
+        stack = [(node, list(self._prefix) if with_parts else [])]
+        while stack:
+            node, parts = stack.pop()
+            if node.value is not NULL:
+                match what:
+                    case "keys":
+                        yield key_factory(parts)
+                    case "values":
+                        yield node.value
+                    case "items":
+                        yield key_factory(parts), node.value
+                if trie._version != initial_version:  # noqa: SLF001
+                    raise RuntimeError("trie keys changed during iteration")
+            for part, child in reversed(get_children(node).items()):
+                stack.append((child, [*parts, part] if with_parts else parts))
+
+    def _find_node(self) -> _Node[P, V] | None:
+        """Return the node for the prefix, or None if it doesn't exist."""
+        return self._mapping._find_node(self._prefix)  # noqa: SLF001
+
 
 class TrieKeysView[P: Hashable, K: Iterable[Any], V](
     TrieMappingView[P, K, V, K], KeysView[K]
@@ -149,7 +186,7 @@ class TrieKeysView[P: Hashable, K: Iterable[Any], V](
 
     @override
     def __iter__(self) -> Iterator[K]:
-        return self._mapping.iterkeys(self._prefix)
+        return self._walk("keys")
 
     @override
     def __contains__(self, key: object) -> bool:
@@ -165,7 +202,7 @@ class TrieValuesView[P: Hashable, K: Iterable[Any], V](
 
     @override
     def __iter__(self) -> Iterator[V]:
-        return self._mapping.itervalues(self._prefix)
+        return self._walk("values")
 
     @override
     def __contains__(self, value: object) -> bool:
@@ -181,7 +218,7 @@ class TrieItemsView[P: Hashable, K: Iterable[Any], V](
 
     @override
     def __iter__(self) -> Iterator[tuple[K, V]]:
-        return self._mapping.iteritems(self._prefix)
+        return self._walk("items")
 
     @override
     def __contains__(self, item: object) -> bool:
@@ -406,63 +443,6 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         """
         return TrieItemsView(self, prefix)
 
-    def iterkeys(self, prefix: Iterable[P] | None = None) -> Iterator[K]:
-        """Return an iterator over this trie's keys.
-
-        :param prefix: If not None, yield only the keys prefixed by ``prefix``.
-        """
-        return (key for key, value in self.iteritems(prefix))
-
-    def itervalues(self, prefix: Iterable[P] | None = None) -> Iterator[V]:
-        """Return an iterator over this trie's values.
-
-        :param prefix: If not None, yield only the values associated with keys
-            prefixed by ``prefix``.
-        """
-        if prefix is None:
-            node = self._root
-        else:
-            node = self._find(prefix)
-            if node is None:
-                node = _Node()
-
-        version = self._version
-        stack = [node]
-        while stack:
-            node = stack.pop()
-            if node.value is not NULL:
-                yield node.value
-                if self._version != version:
-                    raise RuntimeError("trie keys changed during iteration")
-            stack.extend(reversed(self._children(node).values()))
-
-    def iteritems(self, prefix: Iterable[P] | None = None) -> Iterator[tuple[K, V]]:
-        """Return an iterator over this trie's items (``(key,value)`` tuples).
-
-        :param prefix: If not None, yield only the items associated with keys
-            prefixed by ``prefix``.
-        """
-        parts = []
-        node = self._root
-        for part in prefix or ():
-            parts.append(part)
-            node = node.children.get(part)
-            if node is None:
-                node = _Node()
-                break
-
-        key_factory = type(self).key_factory
-        version = self._version
-        stack = [(node, parts)]
-        while stack:
-            node, parts = stack.pop()
-            if node.value is not NULL:
-                yield key_factory(parts), node.value
-                if self._version != version:
-                    raise RuntimeError("trie keys changed during iteration")
-            for part, child in reversed(self._children(node).items()):
-                stack.append((child, [*parts, part]))
-
     # ----- original mapping API methods ----------------------------------------
 
     def __len__(self) -> int:
@@ -481,7 +461,7 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         # With equal lengths, finding every item of self in other means other has
         # no other keys, so one direction is enough (as in dict.__eq__)
         get = other.get
-        for key, value in self.iteritems():
+        for key, value in self.items():
             other_value = get(key, NULL)
             # Identity first, like dict
             if other_value is not value and other_value != value:
@@ -489,7 +469,7 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         return True
 
     def __iter__(self) -> Iterator[K]:
-        return self.iterkeys()
+        return iter(self.keys())
 
     def __reversed__(self) -> Iterator[K]:
         # The reverse of the depth-first order: a node's key comes after the keys
@@ -513,11 +493,11 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
     def __contains__(self, key: object) -> bool:
         if not isinstance(key, Iterable):
             return False
-        node = self._find(key)
+        node = self._find_node(key)
         return node is not None and node.value is not NULL
 
     def __getitem__(self, key: K) -> V:
-        node = self._find(key)
+        node = self._find_node(key)
         if node is None or node.value is NULL:
             raise KeyError(key)
         return node.value
@@ -594,17 +574,17 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         state = self.__dict__.copy()
         del state["_root"], state["_version"], state["_len"]
         # see https://peps.python.org/pep-0307/#extended-reduce-api
-        return self.__class__, (), state, None, self.iteritems()
+        return self.__class__, (), state, None, iter(self.items())
 
     def __repr__(self) -> str:
-        return f"{self.__class__.__name__}({dict(self.iteritems())!r})"
+        return f"{self.__class__.__name__}({dict(self.items())!r})"
 
     @staticmethod
     def _children(node: _Node[P, V]) -> dict[P, _Node[P, V]]:
         """Return the children of ``node``, ordered as iteration should visit them."""
         return node.children
 
-    def _find(self, key: Iterable[P]) -> _Node[P, V] | None:
+    def _find_node(self, key: Iterable[P]) -> _Node[P, V] | None:
         node = self._root
         for part in key:
             node = node.children.get(part)

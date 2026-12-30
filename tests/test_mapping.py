@@ -78,11 +78,11 @@ class TestMappingTrie(mapping_tests.TestMappingProtocol):
             "delete": lambda d: d.__delitem__(next(iter(self.inmapping))),
             "clear": lambda d: d.clear(),
         }
-        for method in "__iter__", "__reversed__", "iterkeys", "itervalues", "iteritems":
+        for method in "__iter__", "__reversed__", "keys", "values", "items":
             for name, mutate in mutations.items():
                 with self.subTest(method=method, mutation=name):
                     d = self._full_mapping(self.reference)
-                    it = getattr(d, method)()
+                    it = iter(getattr(d, method)())
                     next(it)
                     mutate(d)
                     with pytest.raises(RuntimeError):
@@ -179,7 +179,7 @@ class TestMappingTrie(mapping_tests.TestMappingProtocol):
 
         # iterator
         d = self._full_mapping({"1": 3, "2": 4})
-        d.update(self._full_mapping({"1": 2, "3": 4, "5": 6}).iteritems())
+        d.update(self._full_mapping({"1": 2, "3": 4, "5": 6}).items())
         assert d == {"1": 2, "2": 4, "3": 4, "5": 6}
 
         class SimpleUserDict:

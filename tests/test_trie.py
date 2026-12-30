@@ -61,7 +61,7 @@ def test_custom_key_factory(factory):
         key_factory = factory
 
     trie = DashTrie({"": 0, "ba": 1, "ab": 2, "ac": 3})
-    assert list(trie.iteritems()) == [("", 0), ("b-a", 1), ("a-b", 2), ("a-c", 3)]
+    assert list(trie.items()) == [("", 0), ("b-a", 1), ("a-b", 2), ("a-c", 3)]
     assert trie.longest_prefix_item("abc") == ("a-b", 2)
     assert list(trie.iter_prefixes("abc")) == ["", "a-b"]
     assert list(trie.iter_prefix_items("abc")) == [("", 0), ("a-b", 2)]
@@ -196,9 +196,6 @@ def test_repr(trie, trie_cls):
     [
         pytest.param(lambda t, _: len(t) == 1, id="len"),
         pytest.param(lambda t, k: next(iter(t)) == k, id="iter"),
-        pytest.param(lambda t, k: next(t.iterkeys()) == k, id="iterkeys"),
-        pytest.param(lambda t, _: next(t.itervalues()) == 1, id="itervalues"),
-        pytest.param(lambda t, k: next(t.iteritems()) == (k, 1), id="iteritems"),
         pytest.param(lambda t, k: list(t.keys()) == [k], id="keys"),
         pytest.param(lambda t, _: list(t.values()) == [1], id="values"),
         pytest.param(lambda t, k: list(t.items()) == [(k, 1)], id="items"),

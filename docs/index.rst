@@ -49,9 +49,6 @@ that start with ``prefix`` are returned.
 .. automethod:: BaseTrie.keys
 .. automethod:: BaseTrie.values
 .. automethod:: BaseTrie.items
-.. automethod:: BaseTrie.iterkeys
-.. automethod:: BaseTrie.itervalues
-.. automethod:: BaseTrie.iteritems
 
 Original mapping API methods
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
