@@ -447,6 +447,26 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
         clone._root = copy(self._root)  # noqa: SLF001
         return clone
 
+    def __or__(self, other: Mapping[K, V]) -> Self:
+        if not isinstance(other, Mapping):
+            return NotImplemented
+        clone = self.copy()
+        clone.update(other)
+        return clone
+
+    def __ror__(self, other: Mapping[K, V]) -> Self:
+        if not isinstance(other, Mapping):
+            return NotImplemented
+        clone = type(self)(other)
+        clone.update(self)
+        return clone
+
+    def __ior__(
+        self, other: SupportsKeysAndGetItem[K, V] | Iterable[tuple[K, V]]
+    ) -> Self:
+        self.update(other)
+        return self
+
     def __copy__(self) -> Self:
         return self.copy()
 

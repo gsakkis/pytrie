@@ -66,6 +66,8 @@ The following methods have the standard mapping signature and semantics.
 .. automethod:: BaseTrie.__repr__
 .. automethod:: BaseTrie.clear
 .. automethod:: BaseTrie.copy
+.. automethod:: BaseTrie.__or__
+.. automethod:: BaseTrie.__ior__
 
 Indices and tables
 ==================

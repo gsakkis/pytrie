@@ -99,6 +99,38 @@ class TestMappingTrie(mapping_tests.TestMappingProtocol):
                 assert (other == d) is expected
                 assert (d != other) is not expected
 
+    def test_or(self):
+        d = self._full_mapping({"a": 1, "b": 2})
+        other = {"b": 3, "c": 4}
+        cases = {
+            "trie | dict": (d, other, {"a": 1, "b": 3, "c": 4}),
+            "dict | trie": (other, d, {"a": 1, "b": 2, "c": 4}),
+            "trie | trie": (d, self._full_mapping(other), {"a": 1, "b": 3, "c": 4}),
+        }
+        for name, (left, right, expected) in cases.items():
+            with self.subTest(op=name):
+                result = left | right
+                assert type(result) is self.type2test
+                assert result == expected
+        # The operands are not changed
+        assert d == {"a": 1, "b": 2}
+        assert other == {"b": 3, "c": 4}
+        # Like dict, | takes only mappings
+        pairs = list(other.items())
+        with pytest.raises(TypeError):
+            d | pairs
+        with pytest.raises(TypeError):
+            pairs | d
+
+    def test_ior(self):
+        d = orig = self._full_mapping({"a": 1, "b": 2})
+        d |= {"b": 3}
+        d |= [("c", 4)]  # like dict, |= takes anything update() does
+        assert d is orig
+        assert d == {"a": 1, "b": 3, "c": 4}
+        with pytest.raises(TypeError):
+            d |= 1
+
     def test_clear(self):
         d = self._full_mapping(self.reference)
         d[""] = None  # the empty key's value is stored on the root node
