@@ -83,6 +83,22 @@ class TestMappingTrie(mapping_tests.TestMappingProtocol):
                     with pytest.raises(RuntimeError):
                         next(it)
 
+    def test_eq(self):
+        d = self._full_mapping(self.reference)
+        cases = {
+            "dict": (self.reference, True),
+            "trie": (self._full_mapping(self.reference), True),
+            "fewer keys": ({"key2": (1, 2, 3)}, False),
+            "different key": ({"x": "value1", "key2": (1, 2, 3)}, False),
+            "different value": (dict.fromkeys(self.reference, "x"), False),
+            "not a mapping": (list(self.reference.items()), False),
+        }
+        for name, (other, expected) in cases.items():
+            with self.subTest(other=name):
+                assert (d == other) is expected
+                assert (other == d) is expected
+                assert (d != other) is not expected
+
     def test_clear(self):
         d = self._full_mapping(self.reference)
         d[""] = None  # the empty key's value is stored on the root node

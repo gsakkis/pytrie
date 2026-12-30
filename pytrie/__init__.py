@@ -46,10 +46,17 @@ from __future__ import annotations
 
 __all__ = ["BaseTrie", "SortedStringTrie", "SortedTrie", "StringTrie", "Trie"]
 
-from collections.abc import Callable, Hashable, Iterable, Iterator, MutableMapping
+from collections.abc import (
+    Callable,
+    Hashable,
+    Iterable,
+    Iterator,
+    Mapping,
+    MutableMapping,
+)
 from copy import copy
 from operator import itemgetter
-from typing import TYPE_CHECKING, Any, Self, overload, override
+from typing import TYPE_CHECKING, Any, ClassVar, Self, overload, override
 
 from typing_extensions import sentinel
 
@@ -360,6 +367,26 @@ class BaseTrie[P: Hashable, K: Iterable[Any], V](MutableMapping[K, V]):
 
     def __len__(self) -> int:
         return self._len
+
+    __hash__: ClassVar[None] = None  # mutable, like dict
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        # Look up each item in other instead of copying both sides into dicts
+        # like Mapping.__eq__ does
+        if not isinstance(other, Mapping):
+            return NotImplemented
+        if len(self) != len(other):
+            return False
+        # With equal lengths, finding every item of self in other means other has
+        # no other keys, so one direction is enough (as in dict.__eq__)
+        get = other.get
+        for key, value in self.iteritems():
+            other_value = get(key, NULL)
+            # Identity first, like dict
+            if other_value is not value and other_value != value:
+                return False
+        return True
 
     def __iter__(self) -> Iterator[K]:
         return self.iterkeys()
