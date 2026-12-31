@@ -75,6 +75,17 @@ def test_custom_key_factory(factory):
     assert list(trie.iter_prefix_items("abc")) == [("", 0), ("a-b", 2)]
 
 
+def test_unhashable_keys():
+    class ListTrie(BaseTrie):
+        key_factory = list
+
+    trie = ListTrie([(["a"], 0), (["a", "b"], 1)])
+    assert trie[["a", "b"]] == 1
+    assert list(trie.items()) == [(["a"], 0), (["a", "b"], 1)]
+    assert repr(trie) == "ListTrie({['a']: 0, ['a', 'b']: 1})"
+    assert trie != {"a": 0, "ab": 1}
+
+
 def test_longest_prefix(trie, key):
     assert trie.longest_prefix("antonym") == key("ant")
     assert trie.longest_prefix("are") == key("are")

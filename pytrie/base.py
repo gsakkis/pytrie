@@ -246,7 +246,10 @@ class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
         # no other keys, so one direction is enough (as in dict.__eq__)
         get = other.get
         for key, value in self.items():
-            other_value = get(key, NULL)
+            try:
+                other_value = get(key, NULL)
+            except TypeError:  # an unhashable key can't be in a hash-based mapping
+                return False
             # Identity first, like dict
             if other_value is not value and other_value != value:
                 return False
@@ -361,7 +364,9 @@ class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
         return self.__class__, (), state, None, iter(self.items())
 
     def __repr__(self) -> str:
-        return f"{self.__class__.__name__}({dict(self.items())!r})"
+        # Not dict(self.items()): keys don't have to be hashable
+        items = ", ".join(f"{key!r}: {value!r}" for key, value in self.items())
+        return f"{self.__class__.__name__}({{{items}}})"
 
     def _find_node(self, key: Iterable[P]) -> Node[P, V] | None:
         node = self._root
