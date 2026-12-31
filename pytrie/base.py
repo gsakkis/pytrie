@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-import operator as op
 from collections.abc import (
     Callable,
     Hashable,
@@ -28,13 +27,17 @@ class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
     """Base trie class, generic in the key part, key and value types.
 
     Subclasses set :attr:`key_factory`; subclass it directly for a custom key type.
-    As with regular dicts, keys are not necessarily returned sorted. Use
-    :class:`SortedTrie` or :class:`SortedStringTrie` if sorting is required.
+    As with regular dicts, keys are not necessarily returned sorted; set
+    :attr:`sorted` if sorting is required.
     """
 
     #: Callable for forming a key from its parts. Looked up on the class, so a
     #: plain function works without ``staticmethod``.
     key_factory: Callable[[list[P]], K]
+
+    #: Whether keys (and values/items) are returned sorted, at some cost in speed.
+    #: Set it on a trie, or on a subclass for all its tries.
+    sorted: bool = False
 
     def __init__(self, other: Mappable[K, V] = (), /, **kwargs: V) -> None:
         """Create a new trie.
@@ -257,6 +260,7 @@ class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
         # of its children, which come in reverse order
         key_factory = type(self).key_factory
         version = self._version
+        sort = self.sorted
         stack: list[tuple[Node[P, V] | None, list[P]]] = [(self._root, [])]
         while stack:
             node, parts = stack.pop()
@@ -267,7 +271,7 @@ class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
             else:
                 if node.value is not NULL:
                     stack.append((None, parts))  # yield this key after the children
-                for part, child in self._children(node).items():
+                for part, child in node.iter_children(sort):
                     stack.append((child, [*parts, part]))
 
     @override
@@ -337,6 +341,7 @@ class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
         if not isinstance(other, Mapping):
             return NotImplemented
         clone = type(self)(other)
+        clone.sorted = self.sorted
         clone.update(self)
         return clone
 
@@ -358,11 +363,6 @@ class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}({dict(self.items())!r})"
 
-    @staticmethod
-    def _children(node: Node[P, V]) -> dict[P, Node[P, V]]:
-        """Return the children of ``node``, ordered as iteration should visit them."""
-        return node.children
-
     def _find_node(self, key: Iterable[P]) -> Node[P, V] | None:
         node = self._root
         for part in key:
@@ -370,14 +370,3 @@ class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
             if node is None:
                 break
         return node
-
-
-class Sorted:
-    """Mixin for tries that return their keys (and values/items) sorted."""
-
-    @staticmethod
-    def _children[P: Hashable, V](node: Node[P, V]) -> dict[P, Node[P, V]]:
-        children = node.children
-        if len(children) <= 1:  # most nodes: nothing to sort
-            return children
-        return dict(sorted(children.items(), key=op.itemgetter(0)))

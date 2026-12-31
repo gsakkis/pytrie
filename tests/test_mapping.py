@@ -11,7 +11,7 @@ from collections import UserDict
 
 import pytest
 
-from pytrie import SortedStringTrie, StringTrie
+from pytrie import StringTrie
 
 from . import mapping_tests
 
@@ -282,6 +282,10 @@ class TestMappingTrie(mapping_tests.TestMappingProtocol):
         assert isinstance(d.copy(), d.__class__)
         with pytest.raises(TypeError):
             d.copy(None)
+
+
+class SortedStringTrie(StringTrie):
+    sorted = True
 
 
 class TestMappingSortedStringTrie(TestMappingTrie):

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Hashable
+import operator as op
+from collections.abc import Hashable, Reversible
 
 from typing_extensions import sentinel
 
@@ -37,3 +38,10 @@ class Node[P: Hashable, V]:
                 clone.children[key] = clone_child
                 stack.append((orig_child, clone_child))
         return self_clone
+
+    def iter_children(self, sort: bool) -> Reversible[tuple[P, Node[P, V]]]:  # noqa: FBT001
+        """Return the ``(key part, child)`` pairs, sorted by key part if ``sort``."""
+        items = self.children.items()
+        if sort and len(items) > 1:  # most nodes: nothing to sort
+            return sorted(items, key=op.itemgetter(0))
+        return items

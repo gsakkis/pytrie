@@ -15,11 +15,12 @@ current implementation, a key can be any sequence with hashable elements.
 
 Usage
 -----
->>> from pytrie import SortedStringTrie as Trie
->>> t = Trie(an=0, ant=1, all=2, allot=3, alloy=4, aloe=5, are=6, be=7)
+>>> from pytrie import StringTrie
+>>> t = StringTrie(an=0, ant=1, all=2, allot=3, alloy=4, aloe=5, are=6, be=7)
+>>> t.sorted = True
 >>> t  # doctest: +NORMALIZE_WHITESPACE
-SortedStringTrie({'all': 2, 'allot': 3, 'alloy': 4, 'aloe': 5,
-                  'an': 0, 'ant': 1, 'are': 6, 'be': 7})
+StringTrie({'all': 2, 'allot': 3, 'alloy': 4, 'aloe': 5,
+            'an': 0, 'ant': 1, 'are': 6, 'be': 7})
 >>> t.keys(prefix='al')
 TrieKeysView(['all', 'allot', 'alloy', 'aloe'])
 >>> t.items(prefix='an')
@@ -44,11 +45,11 @@ KeyError: 'alsa'
 
 from __future__ import annotations
 
-__all__ = ["BaseTrie", "SortedStringTrie", "SortedTrie", "StringTrie", "Trie"]
+__all__ = ["BaseTrie", "StringTrie", "Trie"]
 
 from collections.abc import Hashable
 
-from .base import BaseTrie, Sorted
+from .base import BaseTrie
 
 
 class Trie[P: Hashable, V](BaseTrie[P, tuple[P, ...], V]):
@@ -61,13 +62,3 @@ class StringTrie[V](BaseTrie[str, str, V]):
     """A trie whose keys are strings."""
 
     key_factory = "".join
-
-
-class SortedTrie[P: Hashable, V](Sorted, Trie[P, V]):
-    """A :class:`Trie` that returns its keys (and associated values/items) sorted."""
-
-
-class SortedStringTrie[V](Sorted, StringTrie[V]):
-    """
-    A :class:`StringTrie` that returns its keys (and associated values/items) sorted.
-    """

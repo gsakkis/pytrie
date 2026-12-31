@@ -19,14 +19,16 @@ Classes
 ~~~~~~~
 .. autoclass:: BaseTrie
     :show-inheritance:
-    :members: __init__, fromkeys, key_factory
+    :members: __init__, fromkeys, key_factory, sorted
+.. py:type:: Mappable[K, V]
+    :canonical: SupportsKeysAndGetItem[K, V] | Iterable[tuple[K, V]]
+
+    Anything ``dict()`` and ``update()`` accept: a mapping or an iterable of
+    ``(key, value)`` pairs.
+
 .. autoclass:: Trie
     :show-inheritance:
 .. autoclass:: StringTrie
-    :show-inheritance:
-.. autoclass:: SortedTrie
-    :show-inheritance:
-.. autoclass:: SortedStringTrie
     :show-inheritance:
 
 Trie methods

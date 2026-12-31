@@ -72,7 +72,8 @@ class TrieMappingView[P: Hashable, K: Sequence[Any], V, T](MappingView, Iterable
 
         trie = self._mapping
         key_factory = type(trie).key_factory  # pyrefly: ignore[missing-attribute]
-        initial_version, get_children = trie._version, trie._children  # noqa: SLF001
+        initial_version = trie._version  # noqa: SLF001
+        sort = trie.sorted
         # Parts are only needed to build the keys
         with_parts = what != "values"
         stack = [(node, list(self._prefix) if with_parts else [])]
@@ -88,7 +89,7 @@ class TrieMappingView[P: Hashable, K: Sequence[Any], V, T](MappingView, Iterable
                         yield key_factory(parts), node.value
                 if trie._version != initial_version:  # noqa: SLF001
                     raise RuntimeError("trie keys changed during iteration")
-            for part, child in reversed(get_children(node).items()):
+            for part, child in reversed(node.iter_children(sort)):
                 stack.append((child, [*parts, part] if with_parts else parts))
 
     def _find_node(self) -> Node[P, V] | None:

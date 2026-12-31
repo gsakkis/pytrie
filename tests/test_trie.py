@@ -4,9 +4,17 @@ import pickle
 
 import pytest
 
-from pytrie import BaseTrie, SortedStringTrie, SortedTrie, StringTrie, Trie
+from pytrie import BaseTrie, StringTrie, Trie
 
 WORDS = ["an", "ant", "all", "allot", "alloy", "aloe", "are", "ate", "be"]
+
+
+class SortedTrie(Trie):
+    sorted = True
+
+
+class SortedStringTrie(StringTrie):
+    sorted = True
 
 
 @pytest.fixture(params=[Trie, StringTrie, SortedTrie, SortedStringTrie])
@@ -28,7 +36,7 @@ def key(trie_cls):
 @pytest.fixture
 def ordered(trie_cls):
     """Normalize a list for comparison: unsorted tries iterate in insertion order."""
-    if trie_cls in (SortedTrie, SortedStringTrie):
+    if trie_cls.sorted:
         return list
     return lambda items: sorted(items, key=repr)
 
@@ -210,3 +218,13 @@ def test_repr(trie, trie_cls):
 def test_deep_key(trie_cls, key, check):
     deep_key = key("a" * 2000)  # deeper than the default recursion limit of 1000
     assert check(trie_cls({deep_key: 1}), deep_key)
+
+
+def test_sorted_attribute():
+    trie = StringTrie.fromkeys(["b", "a", "ab"])
+    assert list(trie) == ["b", "a", "ab"]
+    trie.sorted = True
+    assert list(trie) == ["a", "ab", "b"]
+    assert list(trie.copy()) == ["a", "ab", "b"]
+    assert list(pickle.loads(pickle.dumps(trie))) == ["a", "ab", "b"]  # noqa: S301
+    assert list(trie | {"c": 0}) == list({"c": 0} | trie) == ["a", "ab", "b", "c"]
