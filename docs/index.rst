@@ -19,7 +19,7 @@ Classes
 ~~~~~~~
 .. autoclass:: BaseTrie
     :show-inheritance:
-    :members: __init__, fromkeys, key_factory, sorted
+    :members: __init__, fromkeys, key_from_parts, parts_from_key, sorted
 .. py:type:: Mappable[K, V]
     :canonical: SupportsKeysAndGetItem[K, V] | Iterable[tuple[K, V]]
 

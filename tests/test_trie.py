@@ -30,7 +30,7 @@ def trie(trie_cls):
 @pytest.fixture
 def key(trie_cls):
     """Convert a string to the key type of ``trie_cls``: str or tuple of chars."""
-    return trie_cls.key_factory
+    return trie_cls.key_from_parts
 
 
 @pytest.fixture
@@ -43,6 +43,10 @@ def ordered(trie_cls):
 
 def _join(parts, sep="-"):
     return sep.join(parts)
+
+
+def _split(key, sep="-"):
+    return key.split(sep) if key else []
 
 
 class _Joiner:
@@ -64,20 +68,25 @@ class _Joiner:
         pytest.param(_Joiner("-"), id="callable-instance"),
     ],
 )
-def test_custom_key_factory(factory):
+def test_custom_key_type(factory):
     class DashTrie(BaseTrie):
-        key_factory = factory
+        key_from_parts = factory
+        parts_from_key = _split
 
-    trie = DashTrie({"": 0, "ba": 1, "ab": 2, "ac": 3})
+    trie = DashTrie({"": 0, "b-a": 1, "a-b": 2, "a-c": 3})
     assert list(trie.items()) == [("", 0), ("b-a", 1), ("a-b", 2), ("a-c", 3)]
-    assert trie.longest_prefix_item("abc") == ("a-b", 2)
-    assert list(trie.iter_prefixes("abc")) == ["", "a-b"]
-    assert list(trie.iter_prefix_items("abc")) == [("", 0), ("a-b", 2)]
+    assert "a-b" in trie
+    assert "ab" not in trie
+    assert trie.longest_prefix_item("a-b-c") == ("a-b", 2)
+    assert list(trie.iter_prefixes("a-b-c")) == ["", "a-b"]
+    assert list(trie.iter_prefix_items("a-b-c")) == [("", 0), ("a-b", 2)]
+    assert list(trie.keys("a")) == ["a-b", "a-c"]
 
 
 def test_unhashable_keys():
     class ListTrie(BaseTrie):
-        key_factory = list
+        key_from_parts = list
+        parts_from_key = iter
 
     trie = ListTrie([(["a"], 0), (["a", "b"], 1)])
     assert trie[["a", "b"]] == 1
@@ -143,7 +152,8 @@ def test_keys_wprefix(trie, key, ordered):
     assert len(keys) == 2
     assert key("allot") in keys
     assert key("all") not in keys
-    assert 1 not in keys
+    with pytest.raises(TypeError):
+        _ = 1 in keys
     assert list(trie.keys("are")) == [key("are")]
     assert list(trie.keys("ann")) == []
 

@@ -42,11 +42,11 @@ class TestMappingTrie(mapping_tests.TestMappingProtocol):
 
     def test_contains(self):
         super().test_contains()
-        # Non-iterable keys can't be in a trie
+        # Keys that can't be split into parts raise, like unhashable keys in a dict
         d = self._full_mapping(self.reference)
         for key in (None, 0, 1.5):
-            with self.subTest(key=key):
-                assert key not in d
+            with self.subTest(key=key), pytest.raises(TypeError):
+                _ = key in d
 
     def test_missing_key(self):
         d = self._full_mapping(self.reference)

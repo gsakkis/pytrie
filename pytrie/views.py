@@ -10,10 +10,9 @@ from collections.abc import (
     Iterator,
     KeysView,
     MappingView,
-    Sequence,
     ValuesView,
 )
-from typing import TYPE_CHECKING, Any, Literal, overload, override
+from typing import TYPE_CHECKING, Literal, overload, override
 
 from .node import NULL, Node
 
@@ -21,15 +20,20 @@ if TYPE_CHECKING:
     from .base import BaseTrie
 
 
-class TrieMappingView[P: Hashable, K: Sequence[Any], V, T](MappingView, Iterable[T]):
+class TrieMappingView[P: Hashable, K, V, T](MappingView, Iterable[T]):
     """Base of the live views of the items whose keys start with a prefix."""
 
     __slots__ = ("_prefix",)
     _mapping: BaseTrie[P, K, V]
+    _prefix: tuple[P, ...]
 
     def __init__(self, trie: BaseTrie[P, K, V], prefix: K | None) -> None:
         super().__init__(trie)
-        self._prefix = tuple(prefix or ())
+        if prefix is None:
+            self._prefix = ()
+        else:
+            parts_from_key = type(trie).parts_from_key  # pyrefly: ignore[missing-attribute]
+            self._prefix = tuple(parts_from_key(prefix))
 
     @override
     def __len__(self) -> int:
@@ -54,9 +58,8 @@ class TrieMappingView[P: Hashable, K: Sequence[Any], V, T](MappingView, Iterable
         return f"{type(self).__name__}({list(self)!r})"
 
     def _has_prefix(self, key: object) -> bool:
-        if not isinstance(key, Iterable):
-            return False
-        return tuple(it.islice(key, len(self._prefix))) == self._prefix
+        parts_from_key = type(self._mapping).parts_from_key  # pyrefly: ignore[missing-attribute]
+        return tuple(it.islice(parts_from_key(key), len(self._prefix))) == self._prefix
 
     @overload
     def _walk(self, what: Literal["keys"]) -> Iterator[K]: ...
@@ -71,7 +74,7 @@ class TrieMappingView[P: Hashable, K: Sequence[Any], V, T](MappingView, Iterable
             return
 
         trie = self._mapping
-        key_factory = type(trie).key_factory  # pyrefly: ignore[missing-attribute]
+        key_from_parts = type(trie).key_from_parts  # pyrefly: ignore[missing-attribute]
         initial_version = trie._version  # noqa: SLF001
         sort = trie.sorted
         # Parts are only needed to build the keys
@@ -82,11 +85,11 @@ class TrieMappingView[P: Hashable, K: Sequence[Any], V, T](MappingView, Iterable
             if node.value is not NULL:
                 match what:
                     case "keys":
-                        yield key_factory(parts)
+                        yield key_from_parts(parts)
                     case "values":
                         yield node.value
                     case "items":
-                        yield key_factory(parts), node.value
+                        yield key_from_parts(parts), node.value
                 if trie._version != initial_version:  # noqa: SLF001
                     raise RuntimeError("trie keys changed during iteration")
             for part, child in reversed(node.iter_children(sort)):
@@ -97,9 +100,7 @@ class TrieMappingView[P: Hashable, K: Sequence[Any], V, T](MappingView, Iterable
         return self._mapping._find_node(self._prefix)  # noqa: SLF001
 
 
-class TrieKeysView[P: Hashable, K: Sequence[Any], V](
-    TrieMappingView[P, K, V, K], KeysView[K]
-):
+class TrieKeysView[P: Hashable, K, V](TrieMappingView[P, K, V, K], KeysView[K]):
     """A live view of a trie's keys that start with a prefix."""
 
     __slots__ = ()
@@ -113,9 +114,7 @@ class TrieKeysView[P: Hashable, K: Sequence[Any], V](
         return self._has_prefix(key) and key in self._mapping
 
 
-class TrieValuesView[P: Hashable, K: Sequence[Any], V](
-    TrieMappingView[P, K, V, V], ValuesView[V]
-):
+class TrieValuesView[P: Hashable, K, V](TrieMappingView[P, K, V, V], ValuesView[V]):
     """A live view of a trie's values whose keys start with a prefix."""
 
     __slots__ = ()
@@ -129,7 +128,7 @@ class TrieValuesView[P: Hashable, K: Sequence[Any], V](
         return any(v is value or v == value for v in self)
 
 
-class TrieItemsView[P: Hashable, K: Sequence[Any], V](
+class TrieItemsView[P: Hashable, K, V](
     TrieMappingView[P, K, V, tuple[K, V]], ItemsView[K, V]
 ):
     """A live view of a trie's items whose keys start with a prefix."""

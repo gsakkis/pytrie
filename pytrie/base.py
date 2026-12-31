@@ -10,7 +10,6 @@ from collections.abc import (
     Iterator,
     Mapping,
     MutableMapping,
-    Sequence,
 )
 from typing import TYPE_CHECKING, Any, ClassVar, Self, overload, override
 
@@ -23,17 +22,22 @@ if TYPE_CHECKING:
     type Mappable[K, V] = SupportsKeysAndGetItem[K, V] | Iterable[tuple[K, V]]
 
 
-class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
+class BaseTrie[P: Hashable, K, V](MutableMapping[K, V]):
     """Base trie class, generic in the key part, key and value types.
 
-    Subclasses set :attr:`key_factory`; subclass it directly for a custom key type.
+    Subclasses set :attr:`key_from_parts` and :attr:`parts_from_key`; subclass it
+    directly for a custom key type.
     As with regular dicts, keys are not necessarily returned sorted; set
     :attr:`sorted` if sorting is required.
     """
 
-    #: Callable for forming a key from its parts. Looked up on the class, so a
+    #: Callable that forms a key from its parts. Looked up on the class, so a
     #: plain function works without ``staticmethod``.
-    key_factory: Callable[[list[P]], K]
+    key_from_parts: Callable[[Iterable[P]], K]
+
+    #: Callable that splits a key into its parts, the inverse of
+    #: :attr:`key_from_parts`. Also looked up on the class.
+    parts_from_key: Callable[[K], Iterable[P]]
 
     #: Whether keys (and values/items) are returned sorted, at some cost in speed.
     #: Set it on a trie, or on a subclass for all its tries.
@@ -103,7 +107,7 @@ class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
         """
         node = self._root
         longest_prefix_value = node.value
-        for part in key:
+        for part in type(self).parts_from_key(key):
             node = node.children.get(part)
             if node is None:
                 break
@@ -134,7 +138,7 @@ class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
         node = self._root
         longest_prefix_value = node.value
         max_non_null_index = -1
-        for i, part in enumerate(key):
+        for i, part in enumerate(type(self).parts_from_key(key)):
             node = node.children.get(part)
             if node is None:
                 break
@@ -145,7 +149,7 @@ class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
                 max_non_null_index = i
         if longest_prefix_value is not NULL:
             del prefix[max_non_null_index + 1 :]
-            return type(self).key_factory(prefix), longest_prefix_value
+            return type(self).key_from_parts(prefix), longest_prefix_value
         if default is not NULL:
             return default
         raise KeyError(key)
@@ -155,18 +159,18 @@ class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
         Return an iterator over the keys of this trie that are prefixes of
         ``key``.
         """
-        key_factory = type(self).key_factory
+        cls = type(self)
         node = self._root
         if node.value is not NULL:
-            yield key_factory([])
+            yield cls.key_from_parts([])
         prefix = []
-        for part in key:
+        for part in cls.parts_from_key(key):
             node = node.children.get(part)
             if node is None:
                 break
             prefix.append(part)
             if node.value is not NULL:
-                yield key_factory(prefix)
+                yield cls.key_from_parts(prefix)
 
     def iter_prefix_values(self, key: K) -> Iterator[V]:
         """Return an iterator over the values of this trie that are associated
@@ -175,7 +179,7 @@ class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
         node = self._root
         if node.value is not NULL:
             yield node.value
-        for part in key:
+        for part in type(self).parts_from_key(key):
             node = node.children.get(part)
             if node is None:
                 break
@@ -186,18 +190,18 @@ class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
         """Return an iterator over the items (``(key,value)`` tuples) of this
         trie that are associated with keys that are prefixes of ``key``.
         """
-        key_factory = type(self).key_factory
+        cls = type(self)
         node = self._root
         if node.value is not NULL:
-            yield (key_factory([]), node.value)
+            yield (cls.key_from_parts([]), node.value)
         prefix = []
-        for part in key:
+        for part in cls.parts_from_key(key):
             node = node.children.get(part)
             if node is None:
                 break
             prefix.append(part)
             if node.value is not NULL:
-                yield (key_factory(prefix), node.value)
+                yield (cls.key_from_parts(prefix), node.value)
 
     # ----- extended mapping API methods ----------------------------------------
 
@@ -261,14 +265,14 @@ class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
     def __reversed__(self) -> Iterator[K]:
         # The reverse of the depth-first order: a node's key comes after the keys
         # of its children, which come in reverse order
-        key_factory = type(self).key_factory
+        key_from_parts = type(self).key_from_parts
         version = self._version
         sort = self.sorted
         stack: list[tuple[Node[P, V] | None, list[P]]] = [(self._root, [])]
         while stack:
             node, parts = stack.pop()
             if node is None:
-                yield key_factory(parts)
+                yield key_from_parts(parts)
                 if self._version != version:
                     raise RuntimeError("trie keys changed during iteration")
             else:
@@ -279,20 +283,19 @@ class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
 
     @override
     def __contains__(self, key: object) -> bool:
-        if not isinstance(key, Iterable):
-            return False
-        node = self._find_node(key)
+        # Like dict, a key that can't be processed raises instead of returning False
+        node = self._find_node(type(self).parts_from_key(key))  # pyrefly: ignore[bad-argument-type]
         return node is not None and node.value is not NULL
 
     def __getitem__(self, key: K) -> V:
-        node = self._find_node(key)
+        node = self._find_node(type(self).parts_from_key(key))
         if node is None or node.value is NULL:
             raise KeyError(key)
         return node.value
 
     def __setitem__(self, key: K, value: V) -> None:
         node = self._root
-        for part in key:
+        for part in type(self).parts_from_key(key):
             child = node.children.get(part)
             if child is None:
                 child = node.children.setdefault(part, Node())
@@ -305,7 +308,7 @@ class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
     def __delitem__(self, key: K) -> None:
         nodes_parts = []
         node = self._root
-        for part in key:
+        for part in type(self).parts_from_key(key):
             nodes_parts.append((node, part))
             node = node.children.get(part)
             if node is None:
@@ -368,9 +371,9 @@ class BaseTrie[P: Hashable, K: Sequence[Any], V](MutableMapping[K, V]):
         items = ", ".join(f"{key!r}: {value!r}" for key, value in self.items())
         return f"{self.__class__.__name__}({{{items}}})"
 
-    def _find_node(self, key: Iterable[P]) -> Node[P, V] | None:
+    def _find_node(self, parts: Iterable[P]) -> Node[P, V] | None:
         node = self._root
-        for part in key:
+        for part in parts:
             node = node.children.get(part)
             if node is None:
                 break

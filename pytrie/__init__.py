@@ -55,10 +55,12 @@ from .base import BaseTrie
 class Trie[P: Hashable, V](BaseTrie[P, tuple[P, ...], V]):
     """A trie whose keys are tuples of their parts."""
 
-    key_factory = tuple
+    key_from_parts = tuple
+    parts_from_key = iter
 
 
 class StringTrie[V](BaseTrie[str, str, V]):
     """A trie whose keys are strings."""
 
-    key_factory = "".join
+    key_from_parts = "".join
+    parts_from_key = iter
