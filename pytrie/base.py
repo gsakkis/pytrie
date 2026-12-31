@@ -31,17 +31,25 @@ class BaseTrie[P: Hashable, K, V](MutableMapping[K, V]):
     :attr:`sorted` if sorting is required.
     """
 
-    #: Callable that forms a key from its parts. Looked up on the class, so a
-    #: plain function works without ``staticmethod``.
+    #: Callable that forms a key from its parts. A plain function works without
+    #: ``staticmethod``: subclasses wrap it in one.
     key_from_parts: Callable[[Iterable[P]], K]
 
     #: Callable that splits a key into its parts, the inverse of
-    #: :attr:`key_from_parts`. Also looked up on the class.
+    #: :attr:`key_from_parts`. Wrapped in ``staticmethod`` like it.
     parts_from_key: Callable[[K], Iterable[P]]
 
     #: Whether keys (and values/items) are returned sorted, at some cost in speed.
     #: Set it on a trie, or on a subclass for all its tries.
     sorted: bool = False
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        super().__init_subclass__(**kwargs)
+        # Plain functions would bind as methods: make them static
+        for name in ("key_from_parts", "parts_from_key"):
+            func = cls.__dict__.get(name)
+            if func is not None and not isinstance(func, (staticmethod, classmethod)):
+                setattr(cls, name, staticmethod(func))
 
     def __init__(self, other: Mappable[K, V] = (), /, **kwargs: V) -> None:
         """Create a new trie.
@@ -107,7 +115,7 @@ class BaseTrie[P: Hashable, K, V](MutableMapping[K, V]):
         """
         node = self._root
         longest_prefix_value = node.value
-        for part in type(self).parts_from_key(key):
+        for part in self.parts_from_key(key):
             node = node.children.get(part)
             if node is None:
                 break
@@ -138,7 +146,7 @@ class BaseTrie[P: Hashable, K, V](MutableMapping[K, V]):
         node = self._root
         longest_prefix_value = node.value
         max_non_null_index = -1
-        for i, part in enumerate(type(self).parts_from_key(key)):
+        for i, part in enumerate(self.parts_from_key(key)):
             node = node.children.get(part)
             if node is None:
                 break
@@ -149,7 +157,7 @@ class BaseTrie[P: Hashable, K, V](MutableMapping[K, V]):
                 max_non_null_index = i
         if longest_prefix_value is not NULL:
             del prefix[max_non_null_index + 1 :]
-            return type(self).key_from_parts(prefix), longest_prefix_value
+            return self.key_from_parts(prefix), longest_prefix_value
         if default is not NULL:
             return default
         raise KeyError(key)
@@ -159,18 +167,17 @@ class BaseTrie[P: Hashable, K, V](MutableMapping[K, V]):
         Return an iterator over the keys of this trie that are prefixes of
         ``key``.
         """
-        cls = type(self)
         node = self._root
         if node.value is not NULL:
-            yield cls.key_from_parts([])
+            yield self.key_from_parts([])
         prefix = []
-        for part in cls.parts_from_key(key):
+        for part in self.parts_from_key(key):
             node = node.children.get(part)
             if node is None:
                 break
             prefix.append(part)
             if node.value is not NULL:
-                yield cls.key_from_parts(prefix)
+                yield self.key_from_parts(prefix)
 
     def iter_prefix_values(self, key: K) -> Iterator[V]:
         """Return an iterator over the values of this trie that are associated
@@ -179,7 +186,7 @@ class BaseTrie[P: Hashable, K, V](MutableMapping[K, V]):
         node = self._root
         if node.value is not NULL:
             yield node.value
-        for part in type(self).parts_from_key(key):
+        for part in self.parts_from_key(key):
             node = node.children.get(part)
             if node is None:
                 break
@@ -190,18 +197,17 @@ class BaseTrie[P: Hashable, K, V](MutableMapping[K, V]):
         """Return an iterator over the items (``(key,value)`` tuples) of this
         trie that are associated with keys that are prefixes of ``key``.
         """
-        cls = type(self)
         node = self._root
         if node.value is not NULL:
-            yield (cls.key_from_parts([]), node.value)
+            yield (self.key_from_parts([]), node.value)
         prefix = []
-        for part in cls.parts_from_key(key):
+        for part in self.parts_from_key(key):
             node = node.children.get(part)
             if node is None:
                 break
             prefix.append(part)
             if node.value is not NULL:
-                yield (cls.key_from_parts(prefix), node.value)
+                yield (self.key_from_parts(prefix), node.value)
 
     # ----- extended mapping API methods ----------------------------------------
 
@@ -265,7 +271,7 @@ class BaseTrie[P: Hashable, K, V](MutableMapping[K, V]):
     def __reversed__(self) -> Iterator[K]:
         # The reverse of the depth-first order: a node's key comes after the keys
         # of its children, which come in reverse order
-        key_from_parts = type(self).key_from_parts
+        key_from_parts = self.key_from_parts
         version = self._version
         sort = self.sorted
         stack: list[tuple[Node[P, V] | None, list[P]]] = [(self._root, [])]
@@ -284,18 +290,18 @@ class BaseTrie[P: Hashable, K, V](MutableMapping[K, V]):
     @override
     def __contains__(self, key: object) -> bool:
         # Like dict, a key that can't be processed raises instead of returning False
-        node = self._find_node(type(self).parts_from_key(key))  # pyrefly: ignore[bad-argument-type]
+        node = self._find_node(self.parts_from_key(key))  # pyrefly: ignore[bad-argument-type]
         return node is not None and node.value is not NULL
 
     def __getitem__(self, key: K) -> V:
-        node = self._find_node(type(self).parts_from_key(key))
+        node = self._find_node(self.parts_from_key(key))
         if node is None or node.value is NULL:
             raise KeyError(key)
         return node.value
 
     def __setitem__(self, key: K, value: V) -> None:
         node = self._root
-        for part in type(self).parts_from_key(key):
+        for part in self.parts_from_key(key):
             child = node.children.get(part)
             if child is None:
                 child = node.children.setdefault(part, Node())
@@ -308,7 +314,7 @@ class BaseTrie[P: Hashable, K, V](MutableMapping[K, V]):
     def __delitem__(self, key: K) -> None:
         nodes_parts = []
         node = self._root
-        for part in type(self).parts_from_key(key):
+        for part in self.parts_from_key(key):
             nodes_parts.append((node, part))
             node = node.children.get(part)
             if node is None:

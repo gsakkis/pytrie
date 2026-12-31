@@ -32,8 +32,7 @@ class TrieMappingView[P: Hashable, K, V, T](MappingView, Iterable[T]):
         if prefix is None:
             self._prefix = ()
         else:
-            parts_from_key = type(trie).parts_from_key  # pyrefly: ignore[missing-attribute]
-            self._prefix = tuple(parts_from_key(prefix))
+            self._prefix = tuple(trie.parts_from_key(prefix))
 
     @override
     def __len__(self) -> int:
@@ -58,8 +57,8 @@ class TrieMappingView[P: Hashable, K, V, T](MappingView, Iterable[T]):
         return f"{type(self).__name__}({list(self)!r})"
 
     def _has_prefix(self, key: object) -> bool:
-        parts_from_key = type(self._mapping).parts_from_key  # pyrefly: ignore[missing-attribute]
-        return tuple(it.islice(parts_from_key(key), len(self._prefix))) == self._prefix
+        parts = self._mapping.parts_from_key(key)  # pyrefly: ignore[bad-argument-type]
+        return tuple(it.islice(parts, len(self._prefix))) == self._prefix
 
     @overload
     def _walk(self, what: Literal["keys"]) -> Iterator[K]: ...
@@ -74,7 +73,7 @@ class TrieMappingView[P: Hashable, K, V, T](MappingView, Iterable[T]):
             return
 
         trie = self._mapping
-        key_from_parts = type(trie).key_from_parts  # pyrefly: ignore[missing-attribute]
+        key_from_parts = trie.key_from_parts
         initial_version = trie._version  # noqa: SLF001
         sort = trie.sorted
         # Parts are only needed to build the keys
