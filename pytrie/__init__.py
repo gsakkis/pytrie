@@ -46,6 +46,7 @@ from __future__ import annotations
 
 __all__ = ["Node", "SortedStringTrie", "SortedTrie", "StringTrie", "Trie"]
 
+import threading
 from collections.abc import Callable, Hashable, Iterable, Iterator, MutableMapping
 from copy import copy
 from enum import Enum
@@ -160,6 +161,7 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
         # Incremented when a key is added/removed so that iterators can detect changes
         self._version = 0
         self._len = 0
+        self._lock = threading.Lock()
         self.update(other, **kwargs)
 
     @classmethod
@@ -416,15 +418,16 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
     def __setitem__(self, key: K, value: V) -> None:
         node = self._root
         factory = self.NodeFactory
-        for part in key:
-            child = node.children.get(part)
-            if child is None:
-                child = node.children.setdefault(part, factory())
-            node = child
-        if node.value is NULL:
-            self._version += 1
-            self._len += 1
-        node.value = value
+        with self._lock:
+            for part in key:
+                child = node.children.get(part)
+                if child is None:
+                    child = node.children.setdefault(part, factory())
+                node = child
+            if node.value is NULL:
+                self._version += 1
+                self._len += 1
+            node.value = value
 
     def __delitem__(self, key: K) -> None:
         nodes_parts = []
@@ -433,15 +436,16 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
             nodes_parts.append((node, part))
             node = node.children.get(part)
             if node is None:
-                break
-        if node is None or node.value is NULL:
+                raise KeyError(key)
+        if node.value is NULL:
             raise KeyError(key)
-        self._version += 1
-        self._len -= 1
-        node.value = NULL
-        while node.value is NULL and not node.children and nodes_parts:
-            node, part = nodes_parts.pop()
-            del node.children[part]
+        with self._lock:
+            self._version += 1
+            self._len -= 1
+            node.value = NULL
+            while node.value is NULL and not node.children and nodes_parts:
+                node, part = nodes_parts.pop()
+                del node.children[part]
 
     @override
     def clear(self) -> None:
@@ -455,6 +459,7 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
         clone = cls.__new__(cls)
         clone.__dict__.update(self.__dict__)
         clone._root = copy(self._root)  # noqa: SLF001
+        clone._lock = threading.Lock()  # noqa: SLF001
         return clone
 
     def __copy__(self) -> Self:
@@ -464,7 +469,7 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
         self,
     ) -> tuple[type[Self], tuple[()], dict[str, object], None, Iterator[tuple[K, V]]]:
         state = self.__dict__.copy()
-        del state["_root"], state["_version"], state["_len"]
+        del state["_root"], state["_version"], state["_len"], state["_lock"]
         # see https://peps.python.org/pep-0307/#extended-reduce-api
         return self.__class__, (), state, None, self.iteritems()
 
