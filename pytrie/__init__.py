@@ -437,9 +437,9 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
             node = node.children.get(part)
             if node is None:
                 raise KeyError(key)
-        if node.value is NULL:
-            raise KeyError(key)
         with self._lock:
+            if node.value is NULL:
+                raise KeyError(key)
             self._version += 1
             self._len -= 1
             node.value = NULL
