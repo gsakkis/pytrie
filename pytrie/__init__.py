@@ -432,12 +432,12 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
     def __delitem__(self, key: K) -> None:
         nodes_parts = []
         node = self._root
-        for part in key:
-            nodes_parts.append((node, part))
-            node = node.children.get(part)
-            if node is None:
-                raise KeyError(key)
         with self._lock:
+            for part in key:
+                nodes_parts.append((node, part))
+                node = node.children.get(part)
+                if node is None:
+                    raise KeyError(key)
             if node.value is NULL:
                 raise KeyError(key)
             self._version += 1
@@ -449,10 +449,11 @@ class Trie(MutableMapping[K, V], Generic[P, K, V]):
 
     @override
     def clear(self) -> None:
-        self._version += 1
-        self._len = 0
-        self._root.value = NULL
-        self._root.children.clear()
+        with self._lock:
+            self._version += 1
+            self._len = 0
+            self._root.value = NULL
+            self._root.children.clear()
 
     def copy(self) -> Self:
         cls = self.__class__
