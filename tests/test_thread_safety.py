@@ -3,6 +3,8 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 
+import pytest
+
 from pytrie import StringTrie
 
 
@@ -18,7 +20,8 @@ def test_threads_dont_lose_keys():
     run_in_threads(partial(change, "k"), partial(change, "kx"))
 
 
-def test_threads_dont_double_count():
+@pytest.mark.parametrize("clears", [False, True])
+def test_threads_dont_double_count(clears):
     """Two threads setting and deleting the same key keep len() in sync."""
     trie = StringTrie()
 
@@ -28,7 +31,15 @@ def test_threads_dont_double_count():
             with contextlib.suppress(KeyError):
                 del trie["k"]
 
-    run_in_threads(change, change)
+    def clear():
+        for _ in range(10_000):
+            trie.clear()
+            assert len(trie) <= 1  # ValueError if negative
+
+    if clears:
+        run_in_threads(change, clear)
+    else:
+        run_in_threads(change, change)
     assert len(trie) == 0  # ValueError if negative
 
 
